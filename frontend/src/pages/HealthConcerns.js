@@ -76,8 +76,8 @@ export default function HealthConcerns() {
       const ctx = contextOf(profile);
       const avg = Object.fromEntries(Object.entries(tot).map(([k, v]) => [k, Math.round(v / days)]));
       const intake = { concerns: sel, avg_per_day: avg, days_logged: meals.length ? days : 0, pct: Object.fromEntries(Object.entries(avg).map(([k, v]) => [k, Math.round((v / (ctx.targets[k] || 1)) * 100)])) };
-      const concern = await insertRow("health_concerns", { user_id: user.id, concerns: sel, description: desc.trim() || null });
       const { report } = await apiPost("/ai/wellness-report", { ...ctx, intake, concerns: sel, description: desc.trim() || null });
+      const concern = await insertRow("health_concerns", { user_id: user.id, concerns: sel, description: desc.trim() || null });
       const row = await insertRow("wellness_reports", { user_id: user.id, health_concern_id: concern.id, report, intake });
       const full = { ...row, concerns: sel };
       setReports([full, ...reports]); setCurrent(full);

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import re
@@ -52,13 +53,23 @@ async def llm_text(system: str, text: str, image_b64: str | None = None, model=(
     chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=system)
     chat.with_model(*model)
     msg = UserMessage(text=text, file_contents=[ImageContent(image_base64=image_b64)] if image_b64 else None)
-    out = ""
-    async for ev in chat.stream_message(msg):
-        if isinstance(ev, TextDelta):
-            out += ev.content
-        elif isinstance(ev, StreamDone):
-            break
-    return out
+
+    async def run() -> str:
+        out = ""
+        async for ev in chat.stream_message(msg):
+            if isinstance(ev, TextDelta):
+                out += ev.content
+            elif isinstance(ev, StreamDone):
+                break
+        return out
+
+    try:
+        return await asyncio.wait_for(run(), timeout=50)
+    except asyncio.TimeoutError:
+        raise HTTPException(504, "The AI took too long to respond. Please try again.")
+    except Exception as e:  # provider errors (rate limits, outages)
+        busy = "rate" in str(e).lower() or "429" in str(e)
+        raise HTTPException(503, "The AI service is busy, please try again in a minute." if busy else "The AI service is unavailable right now, please try again.")
 
 
 def extract_json(out: str) -> dict:

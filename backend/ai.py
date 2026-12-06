@@ -97,7 +97,8 @@ Base nutrition comments on the logged intake provided; say when data is limited.
 Return ONLY JSON with keys:
 {"overview": "...", "nutrition_factors": ["..."], "relevant_nutrients": [{"nutrient": "...", "why": "...", "food_sources": ["..."]}],
 "recommended_foods": ["..."], "meal_suggestions": [{"meal": "Breakfast|Lunch|Dinner|Snacks", "suggestion": "..."}],
-"lifestyle": ["..."], "general_advice": ["..."], "see_doctor_when": ["..."]}"""
+"lifestyle": ["..."], "general_advice": ["..."], "see_doctor_when": ["..."]}
+Be concise: overview max 70 words; each list max 4 short items (max 20 words each); relevant_nutrients max 4."""
     ctx = body.model_dump()
-    data = extract_json(await llm_text(f"{system}\n{diet_rules(body)}", f"User context: {json.dumps(ctx)}"))
+    data = extract_json(await llm_text(f"{system}\n{diet_rules(body)}", f"User context: {json.dumps(ctx)}", model=("anthropic", "claude-haiku-4-5-20251001")))
     return {"report": data}
