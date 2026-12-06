@@ -1,0 +1,23 @@
+{
+  "summary": "Re-tested the 'Request failed' bug in Nutrient Estimation, Diet Chart and Wellness Report. It is FIXED in preview. Supabase sign-up returns a session immediately (email confirmation is off) and goes to /dashboard. API: /api/nutrition/analyze ('2 rotis and 1 bowl dal') returns 200 in ~9s with 2 found catalog items. An unknown food (blueberry cheesecake) returns 200 with found=false and no crash, so the missing USDA key is handled. /api/ai/diet-plan returns 200 with meals. /api/ai/wellness-report returns 200 with an overview. Protected endpoints return 401 (not 500) with no token, a fake token or a non-Bearer token: 12/12 cases. UI: on /meals, the Log a meal dialog shows Roti and Dal rows with a meal total. Generate diet chart shows the plan and a 'Diet chart created' toast. Generate wellness report shows the report and a 'Wellness report saved' toast. No error text appeared.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_ai_flows_authed.py", "/app/backend/tests/test_ai_auth.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Deployment check: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and EMERGENT_LLM_KEY are NOT in /app/backend/.env. They only exist in the env of the uvicorn worker process (not even the reloader parent). Make sure the same values are set in the deployed environment's secrets/env, otherwise the user's deployed app will keep returning 500 'Request failed'.",
+    "Optional: add USDA_API_KEY so foods outside the catalog get nutrition instead of 'not found'."
+  ],
+  "critical_code_review_comments": [
+    "nutrition.py uses os.environ['SUPABASE_URL'] inside require_user and get_catalog. If the variable is missing, every protected call gives a 500 KeyError instead of a clear startup failure. Validate these variables at import/startup so missing config fails fast.",
+    "require_user does not catch httpx.HTTPError: if Supabase is unreachable, the call becomes a 500 instead of a 503.",
+    "diet_plan calls get_catalog twice (it is cached, so this is minor)."
+  ],
+  "updated_files": ["/app/backend/tests/test_ai_flows_authed.py", "/app/memory/test_credentials.md"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100% (4/4 flows)"},
+  "test_credentials": "See /app/memory/test_credentials.md",
+  "seed_data_creation": "Created 2 Supabase test users (nutritest+ui74233@example.com, nutritest+3041b2a3@example.com), 1 diet plan, 1 health concern and 1 wellness report for the UI user. No meal was saved. No client-side user-delete API is available, so they were left in place and are listed in the credentials file.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest with -n 0 when using -s. Load the frontend/.env vars (REACT_APP_SUPABASE_URL/KEY) for test_ai_flows_authed.py. Its fixture signs up a new user unless NUTRI_TEST_EMAIL/NUTRI_TEST_PASSWORD are set. The text analyzer UI is in /meals > meals-add-button > meal-text-input > calculate-nutrition-button. Rows use meal-item-row-*.",
+  "rca of the issue": "Cause: the backend env was missing SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY (KeyError in require_user, giving a 500 'Request failed') and USDA_API_KEY (KeyError in usda_lookup). Preview is now fixed. The deployed app needs the same env vars."
+}
