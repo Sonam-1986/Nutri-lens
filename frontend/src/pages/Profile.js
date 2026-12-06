@@ -31,12 +31,18 @@ const Field = ({ id, label, ...p }) => (
 
 export default function Profile() {
   const { user } = useAuth();
-  const { profile, refresh } = useProfile();
+  const { profile, refresh, error } = useProfile();
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { if (profile && !f) setF({ ...profile }); }, [profile, f]);
   const targets = useMemo(() => (f ? computeTargets(f) : null), [f]);
+  if (error && !f) return (
+    <AppLayout title="My Profile">
+      <Card data-testid="profile-load-error" className="space-y-3"><p className="text-sm text-red-700">Could not load your profile from Supabase: {error}</p>
+        <Button data-testid="profile-retry-button" onClick={refresh} className="rounded-full bg-emerald-700">Try again</Button></Card>
+    </AppLayout>
+  );
   if (!f) return <AppLayout title="My Profile"><Loader2 className="h-6 w-6 animate-spin text-stone-400" /></AppLayout>;
 
   const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e });

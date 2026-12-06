@@ -11,6 +11,7 @@ export const ProfileProvider = ({ children }) => {
 
   const refresh = useCallback(async () => {
     try {
+      setError("");
       const [p, prefs] = await Promise.all([getProfile(user.id), getPreferences(user.id)]);
       setProfile({ ...p, diet_type: prefs?.diet_type ?? null, restrictions: prefs?.restrictions ?? [], other_allergies: prefs?.other_allergies ?? "" });
     } catch (e) {

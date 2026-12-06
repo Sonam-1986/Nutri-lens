@@ -1,0 +1,31 @@
+{
+  "summary": "Focused test of NutriLens with a fake Supabase session (no real login, per the user's request). Backend: all 4 AI endpoints return 401 with no auth, with 'Bearer a.b.c' and with a non-Bearer scheme (12/12 pytest). Frontend: the landing page CTAs work, /auth?mode=register opens with the Create account tab active, the forgot-password form shows and goes back, and unauthenticated visits to /dashboard, /meals and /premium redirect to /auth. All 13 protected pages render the correct page-title with no uncaught page errors, and every sidebar link navigates correctly. BMI 170/65 shows 22.5 and Normal Weight. Premium shows 3 cards with correct prices (monthly ₹149, yearly ₹1299), and Subscribe shows the 'Premium services will be available soon.' toast without navigating away. The Log meal dialog shows all fields and the 5 meal types. ONE FAILURE: the Profile page shows a spinner forever when the profile fails to load, so the targets could not be tested in the UI. computeTargets was checked on its own in node (male, 1996-01-01, 170cm, 65kg -> 2155 kcal, P78, F65, C315).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/nutrition/analyze (and the other AI endpoints)", "issue": "Body validation runs before the auth check, so an unauthenticated request with a bad body gets 422 instead of 401. Low impact."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Profile page (pages/Profile.js)", "issue": "The page spins forever when getProfile/getPreferences fails, for example with a JWT error or the 003 migration not applied. The form only renders once `profile` is set, so `f` stays null. ProfileContext stores the `error` but Profile.js never reads it, so the user gets no error message, no form and no client-side targets.", "selector": "[data-testid='profile-dob-input'] (count 0)", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_ai_auth.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Profile.js: when the profile load fails, read useProfile().error and show an error with a retry. Optionally still show an empty form (with a profile fallback) so the client-side targets work."
+  ],
+  "critical_code_review_comments": [
+    "require_user makes a network call to Supabase /auth/v1/user on every AI request. That is fine, but httpx errors (timeout) are not caught there and would come back as 500, not 401/503.",
+    "get_catalog caches the catalog globally, using whichever user's token fetched it first. That is fine for a shared public catalog, but note it if RLS ever makes food_items differ per user."
+  ],
+  "updated_files": ["/app/backend/tests/test_ai_auth.py"],
+  "success_rate": {"backend": "100%", "frontend": "92% (Profile targets blocked by the infinite spinner)"},
+  "test_credentials": "None used. /app/memory/test_credentials.md says there is no working confirmed account, so the fake-session injection was used.",
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Fake-session localStorage injection (key sb-hnqmhscdbxvpkywpmpih-auth-token) works for render checks. Supabase calls fail with 'JWT cryptographic operation failed', which the Dashboard shows as an error banner. No emails were sent and no accounts were created."
+}
