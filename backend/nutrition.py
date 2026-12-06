@@ -137,6 +137,8 @@ async def usda_lookup(query: str) -> dict | None:
     q = query.strip().lower()
     if q in _usda_cache:
         return _usda_cache[q]
+    if not os.environ.get("USDA_API_KEY"):
+        return None  # no USDA key configured: fall back to other estimation
     try:
         async with httpx.AsyncClient(timeout=12) as client:
             r = await client.get(
