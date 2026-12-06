@@ -11,6 +11,7 @@ import { DateNavigator } from "@/components/DateNavigator";
 import { MealList } from "@/components/MealList";
 import { AddMealDialog } from "@/components/AddMealDialog";
 import { WeeklyChart } from "@/components/WeeklyChart";
+import { WeeklyReport } from "@/components/WeeklyReport";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile } from "@/context/ProfileContext";
 import { listMeals, deleteMeal, getWater, setWater, listOwn } from "@/lib/api";
@@ -131,6 +132,7 @@ export default function Dashboard() {
           <MacroOverview totals={totals} profile={profile} />
           <MacroPie totals={totals} />
           <WeeklyChart date={date} goal={t.kcal} refreshKey={meals} />
+          <WeeklyReport profile={profile} />
           <WeightChart records={weights} />
           <Card className="md:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
