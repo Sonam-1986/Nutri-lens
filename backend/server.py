@@ -18,6 +18,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 from nutrition import router as nutrition_router  # noqa: E402
+from ai import router as ai_router  # noqa: E402
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
@@ -91,6 +92,7 @@ async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
 # Include the router in the main app
 app.include_router(api_router)
 app.include_router(nutrition_router)
+app.include_router(ai_router)
 
 app.add_middleware(
     CORSMiddleware,

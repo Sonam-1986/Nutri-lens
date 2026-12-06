@@ -7,6 +7,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { DASH } from "@/constants/testIds";
+import { mealLabel } from "@/lib/nutrition";
 
 const r = (n) => Math.round(Number(n));
 
@@ -19,7 +20,8 @@ const MealCard = ({ meal, onDelete, i }) => (
     </div>
     <div className="flex-1 min-w-0 py-1">
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-semibold uppercase tracking-wider rounded-full bg-emerald-50 text-emerald-800 px-2 py-0.5">{meal.meal_type}</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider rounded-full bg-emerald-50 text-emerald-800 px-2 py-0.5">{mealLabel(meal.meal_type)}</span>
+        {meal.entry_source && meal.entry_source !== "manual" && <span className="text-[10px] font-semibold uppercase tracking-wider rounded-full bg-orange-50 text-orange-700 px-2 py-0.5">{meal.entry_source.replace("_", " ")}</span>}
         <span className="text-xs text-stone-400">{format(new Date(meal.eaten_at), "h:mm a")}</span>
       </div>
       <p className="mt-1 font-semibold text-stone-900 truncate">{meal.name}</p>

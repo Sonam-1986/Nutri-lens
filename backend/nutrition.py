@@ -6,17 +6,77 @@ import uuid
 import httpx
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+import time
+from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone, ImageContent
 
-from nutrition_data import FOODS, NUTRIENT_KEYS, catalog_prompt, food_entry
+from nutrition_data import FOODS, NUTRIENT_KEYS, food_entry
 
 router = APIRouter(prefix="/api/nutrition")
 USDA_SOURCE = "USDA FoodData Central"
 _usda_cache: dict[str, dict | None] = {}
+_catalog: dict = {"at": 0.0, "data": None}
 
-SYSTEM = f"""You split a meal description into individual food items. You NEVER provide nutrition numbers.
+
+def _row_entry(r: dict) -> dict:
+    return {"name": r["name"], "aliases": r.get("aliases") or "",
+            "per_100g": {k: float(r.get(k) or 0) for k in NUTRIENT_KEYS},
+            "units": {**(r.get("units") or {}), "g": 1}, "default_unit": r["default_unit"], "source": r["source"],
+            "diet": r.get("diet"), "allergens": r.get("allergens") or []}
+
+
+async def get_catalog(authorization: str) -> dict:
+    if _catalog["data"] and time.time() - _catalog["at"] < 300:
+        return _catalog["data"]
+    rows = []
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            r = await client.get(f"{os.environ['SUPABASE_URL']}/rest/v1/food_items",
+                                 params={"select": "*", "is_active": "eq.true"},
+                                 headers={"apikey": os.environ["SUPABASE_PUBLISHABLE_KEY"], "Authorization": authorization})
+        if r.status_code == 200:
+            rows = r.json()
+    except httpx.HTTPError:
+        rows = []
+    if not rows:  # food_items table not created yet: use the bundled seed values
+        return {k: food_entry(k) for k in FOODS}
+    _catalog.update(at=time.time(), data={r["key"]: _row_entry(r) for r in rows})
+    return _catalog["data"]
+
+
+def catalog_prompt(catalog: dict) -> str:
+    return "\n".join(f"{k} | {e['name']} | {e['aliases']} | units: {', '.join(u for u in e['units'] if u != 'g')} (default {e['default_unit']})"
+                     for k, e in catalog.items())
+
+
+async def llm_text(system: str, text: str, image_b64: str | None = None, model=("anthropic", "claude-sonnet-4-6")) -> str:
+    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=system)
+    chat.with_model(*model)
+    msg = UserMessage(text=text, file_contents=[ImageContent(image_base64=image_b64)] if image_b64 else None)
+    out = ""
+    async for ev in chat.stream_message(msg):
+        if isinstance(ev, TextDelta):
+            out += ev.content
+        elif isinstance(ev, StreamDone):
+            break
+    return out
+
+
+def extract_json(out: str) -> dict:
+    match = re.search(r"\{.*\}", out, re.S)
+    if not match:
+        raise HTTPException(502, "The AI response could not be read, please try again")
+    try:
+        return json.loads(match.group(0))
+    except json.JSONDecodeError:
+        raise HTTPException(502, "The AI response could not be read, please try again")
+
+
+def build_system(catalog: dict, image: bool = False) -> str:
+    task = ("You identify every distinct food visible in a meal photo and estimate its portion." if image
+            else "You split a meal description into individual food items.")
+    return f"""{task} You NEVER provide nutrition numbers.
 Reference catalog (key | name | aliases | serving units):
-{catalog_prompt()}
+{catalog_prompt(catalog)}
 
 Return ONLY JSON: {{"items": [{{"input": "<the words for this item>", "key": "<catalog key or null>", "name": "<clean food name>",
 "quantity": <number or null>, "unit": "<unit>", "portion_given": <true|false>, "usda_query": "<short generic English USDA search phrase>", "grams_per_unit": <number>}}]}}
@@ -26,11 +86,16 @@ Rules:
 - If the user gave grams or ml, use unit "g" with that number.
 - If no quantity/portion was stated for an item (e.g. "poha", "rice", "dal with chai"), set portion_given=false and quantity=null. Words like "a", "an", "one", "2" count as a stated quantity.
 - For non-catalog items give a realistic grams_per_unit for the unit and a usda_query (e.g. "pasta cooked", "pizza cheese").
-- Ignore words that are not foods. If nothing edible is described, return {{"items": []}}."""
+- Ignore words that are not foods. If nothing edible is described or visible, return {{"items": []}}.
+{"- For photos: always estimate a quantity from what is visible and set portion_given=false (it is a visual estimate)." if image else ""}"""
 
 
 class AnalyzeIn(BaseModel):
     text: str = Field(min_length=1, max_length=600)
+
+
+class ScanIn(BaseModel):
+    image_base64: str = Field(min_length=100, max_length=8_000_000)
 
 
 async def require_user(authorization: str | None) -> str:
@@ -46,19 +111,8 @@ async def require_user(authorization: str | None) -> str:
     return r.json()["id"]
 
 
-async def parse_meal(text: str) -> list[dict]:
-    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=SYSTEM)
-    chat.with_model("anthropic", "claude-sonnet-4-6")
-    out = ""
-    async for ev in chat.stream_message(UserMessage(text=text)):
-        if isinstance(ev, TextDelta):
-            out += ev.content
-        elif isinstance(ev, StreamDone):
-            break
-    match = re.search(r"\{.*\}", out, re.S)
-    if not match:
-        raise HTTPException(502, "Could not understand the meal description")
-    return json.loads(match.group(0)).get("items", [])
+async def parse_meal(text: str, catalog: dict) -> list[dict]:
+    return extract_json(await llm_text(build_system(catalog), text)).get("items", [])
 
 
 def _usda_value(nutrients: list[dict], *names: str) -> float:
@@ -115,13 +169,13 @@ def _num(v) -> float | None:
         return None
 
 
-async def resolve(item: dict) -> dict:
+async def resolve(item: dict, catalog: dict) -> dict:
     qty = _num(item.get("quantity"))
     key = item.get("key")
     base = {"id": str(uuid.uuid4()), "input": item.get("input") or item.get("name") or "",
-            "portion_estimated": qty is None, "grams_estimated": False}
-    if key in FOODS:
-        entry = food_entry(key)
+            "portion_estimated": qty is None or item.get("portion_given") is False, "grams_estimated": False}
+    if key in catalog:
+        entry = catalog[key]
         unit = item.get("unit") if item.get("unit") in entry["units"] else entry["default_unit"]
         if unit == "g" and qty is None:
             unit = entry["default_unit"]
@@ -144,6 +198,19 @@ async def resolve(item: dict) -> dict:
 @router.post("/analyze")
 async def analyze(body: AnalyzeIn, authorization: str | None = Header(default=None)):
     await require_user(authorization)
-    parsed = await parse_meal(body.text.strip())
-    items = [await resolve(i) for i in parsed[:15]]
+    catalog = await get_catalog(authorization)
+    parsed = await parse_meal(body.text.strip(), catalog)
+    items = [await resolve(i, catalog) for i in parsed[:15]]
     return {"items": items, "nutrients": list(NUTRIENT_KEYS)}
+
+
+@router.post("/scan")
+async def scan(body: ScanIn, authorization: str | None = Header(default=None)):
+    await require_user(authorization)
+    catalog = await get_catalog(authorization)
+    b64 = body.image_base64.split(",", 1)[-1]
+    out = await llm_text(build_system(catalog, image=True), "Identify the foods in this meal photo.", b64, ("openai", "gpt-5.4"))
+    items = [await resolve(i, catalog) for i in extract_json(out).get("items", [])[:12]]
+    for i in items:
+        i["portion_estimated"] = True
+    return {"items": items}

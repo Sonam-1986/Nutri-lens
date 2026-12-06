@@ -7,10 +7,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NutritionItemsEditor } from "@/components/NutritionItemsEditor";
 import { createMeal } from "@/lib/api";
-import { analyzeMeal, sumItems, toMealRecord, NUTRIENTS } from "@/lib/nutrition";
+import { analyzeMeal, sumItems, toMealRecord, NUTRIENTS, MEAL_TYPES } from "@/lib/nutrition";
+import { FoodSearch } from "@/components/FoodSearch";
 import { MEAL_FORM } from "@/constants/testIds";
-
-const TYPES = ["breakfast", "lunch", "dinner", "snack"];
 
 const eatenAt = (date) => {
   const now = new Date();
@@ -19,7 +18,7 @@ const eatenAt = (date) => {
   return d.toISOString();
 };
 
-const Totals = ({ items }) => {
+export const Totals = ({ items }) => {
   const t = sumItems(items);
   return (
     <div data-testid={MEAL_FORM.totals} className="rounded-xl bg-emerald-950 text-white p-4">
@@ -61,7 +60,7 @@ export const AddMealDialog = ({ open, onOpenChange, userId, date, onSaved }) => 
   const save = async () => {
     setBusy("save"); setError("");
     try {
-      await createMeal(userId, { ...toMealRecord(items), meal_type: mealType, notes: text.trim().slice(0, 2000), eaten_at: eatenAt(date) }, file);
+      await createMeal(userId, { ...toMealRecord(items), meal_type: mealType, entry_source: "manual", notes: text.trim().slice(0, 2000) || null, eaten_at: eatenAt(date) }, file);
       reset();
       onSaved();
       onOpenChange(false);
@@ -96,7 +95,7 @@ export const AddMealDialog = ({ open, onOpenChange, userId, date, onSaved }) => 
               <Select value={mealType} onValueChange={setMealType}>
                 <SelectTrigger data-testid={MEAL_FORM.typeSelect}><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {TYPES.map((t) => <SelectItem key={t} value={t} data-testid={MEAL_FORM.typeOption(t)} className="capitalize">{t}</SelectItem>)}
+                  {MEAL_TYPES.map(([t, l]) => <SelectItem key={t} value={t} data-testid={MEAL_FORM.typeOption(t)}>{l}</SelectItem>)}
                 </SelectContent>
               </Select>
               <label className="flex items-center gap-2 text-xs text-stone-600 cursor-pointer hover:text-emerald-700 pt-1">
@@ -108,6 +107,10 @@ export const AddMealDialog = ({ open, onOpenChange, userId, date, onSaved }) => 
           <Button data-testid={MEAL_FORM.calculateButton} type="button" onClick={calculate} disabled={!!busy} className="rounded-full bg-orange-500 hover:bg-orange-600 text-white font-semibold">
             {busy === "calc" ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Calculator className="h-4 w-4 mr-2" />}Calculate Nutrition
           </Button>
+          <div className="space-y-1.5">
+            <p className="text-xs text-stone-500">Or pick foods directly from the NutriLens food database:</p>
+            <FoodSearch onPick={(it) => setItems([...(items || []), it])} />
+          </div>
 
           {items?.length > 0 && (
             <>

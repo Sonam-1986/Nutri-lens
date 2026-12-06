@@ -40,14 +40,25 @@ const ConfirmBanner = ({ email, onBack }) => {
 
 export default function AuthPage() {
   const { user, loading } = useAuth();
-  const [tab, setTab] = useState("login");
+  const [tab, setTab] = useState(new URLSearchParams(window.location.search).get("mode") === "register" ? "register" : "login");
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
+  const [forgot, setForgot] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
-  if (!loading && user) return <Navigate to="/" replace />;
+  if (!loading && user) return <Navigate to="/dashboard" replace />;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const sendReset = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError("");
+    const { error: err } = await supabase.auth.resetPasswordForEmail(form.email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
+    setBusy(false);
+    if (err) return setError(err.message);
+    setResetSent(true);
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -88,7 +99,19 @@ export default function AuthPage() {
             <div className="h-9 w-9 rounded-xl bg-emerald-700 grid place-items-center"><Leaf className="h-5 w-5 text-white" /></div>
             <span className="font-display text-2xl font-bold text-stone-900">NutriLens</span>
           </div>
-          {pendingEmail ? (
+          {forgot ? (
+            <form onSubmit={sendReset} className="space-y-5">
+              <h3 className="font-display text-xl font-semibold">Reset your password</h3>
+              {resetSent ? <p data-testid="forgot-sent" className="text-sm text-emerald-800 bg-emerald-50 rounded-xl p-4">If an account exists for that email, a reset link is on its way.</p> : (
+                <>
+                  <Field id="f-email" label="Email" type="email" required value={form.email} onChange={set("email")} data-testid="forgot-email-input" />
+                  {submitBtn("forgot-submit-button", "Send reset link")}
+                </>
+              )}
+              {error && <p data-testid={AUTH.error} className="text-sm text-red-600">{error}</p>}
+              <button type="button" data-testid="forgot-back-button" onClick={() => { setForgot(false); setResetSent(false); setError(""); }} className="text-sm font-semibold text-emerald-700 hover:underline">Back to login</button>
+            </form>
+          ) : pendingEmail ? (
             <ConfirmBanner email={pendingEmail} onBack={() => { setPendingEmail(""); setTab("login"); }} />
           ) : (
             <Tabs value={tab} onValueChange={(v) => { setTab(v); setError(""); }}>
@@ -101,6 +124,7 @@ export default function AuthPage() {
                   <Field id="l-email" label="Email" type="email" required value={form.email} onChange={set("email")} data-testid={LOGIN.emailInput} />
                   <Field id="l-pass" label="Password" type="password" required value={form.password} onChange={set("password")} data-testid={LOGIN.passwordInput} />
                   {submitBtn(LOGIN.submitButton, "Log in")}
+                  <button type="button" data-testid={LOGIN.forgotPasswordLink} onClick={() => { setForgot(true); setError(""); }} className="text-sm font-semibold text-emerald-700 hover:underline">Forgot password?</button>
                 </TabsContent>
                 <TabsContent value="register" className="space-y-5 mt-0">
                   <Field id="r-name" label="Name" required value={form.name} onChange={set("name")} data-testid={REGISTER.nameInput} />

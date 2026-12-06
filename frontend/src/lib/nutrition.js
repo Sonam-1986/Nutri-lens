@@ -1,5 +1,4 @@
-import axios from "axios";
-import { supabase } from "@/lib/supabase";
+import { apiPost } from "@/lib/api";
 
 export const NUTRIENTS = [
   { key: "kcal", label: "Energy", unit: "kcal", color: "text-stone-900" },
@@ -30,15 +29,21 @@ export const sumItems = (items) =>
   }, { ...ZERO });
 
 export async function analyzeMeal(text) {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  const res = await axios.post(
-    `${process.env.REACT_APP_BACKEND_URL}/api/nutrition/analyze`,
-    { text },
-    { headers: { Authorization: `Bearer ${token}` } }
-  );
-  return res.data.items;
+  return (await apiPost("/nutrition/analyze", { text })).items;
 }
+
+export const foodToItem = (f, quantity = 1, unit) => ({
+  id: crypto.randomUUID(), key: f.key, name: f.name, found: true, source: f.source,
+  per_100g: Object.fromEntries(NUTRIENTS.map((n) => [n.key, Number(f[n.key]) || 0])),
+  units: { ...(f.units || {}), g: 1 }, unit: unit || f.default_unit, quantity,
+  portion_estimated: false, grams_estimated: false,
+});
+
+export const MEAL_TYPES = [
+  ["breakfast", "Breakfast"], ["morning_snack", "Morning snack"], ["lunch", "Lunch"],
+  ["evening_snack", "Evening snack"], ["dinner", "Dinner"],
+];
+export const mealLabel = (t) => Object.fromEntries([...MEAL_TYPES, ["snack", "Snack"]])[t] || t;
 
 export const toMealRecord = (items) => {
   const found = items.filter((i) => i.found);

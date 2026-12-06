@@ -87,10 +87,12 @@ def food_entry(key: str) -> dict:
     name, aliases, *vals, units, default_unit, source = FOODS[key]
     return {
         "name": name,
+        "aliases": aliases,
         "per_100g": dict(zip(NUTRIENT_KEYS, vals)),
         "units": {**units, "g": 1},
         "default_unit": default_unit,
         "source": source,
+        **food_tags(key),
     }
 
 
@@ -99,3 +101,32 @@ def catalog_prompt() -> str:
     for key, (name, aliases, *_vals, units, default_unit, _src) in FOODS.items():
         lines.append(f"{key} | {name} | {aliases} | units: {', '.join(units)} (default {default_unit})")
     return "\n".join(lines)
+
+
+NONVEG = {"chicken_curry": "meat", "chicken_breast": "meat", "chicken_biryani": "meat", "fish_curry": "fish"}
+EGG = {"egg_boiled", "egg_fried", "egg_omelette", "egg_bhurji", "egg_curry"}
+VEGAN = {"rice_white", "rice_brown", "rajma", "chole", "sambar", "rasam", "poha", "upma", "idli", "dosa", "masala_dosa",
+         "medu_vada", "uttapam", "coconut_chutney", "dhokla", "besan_chilla", "mixed_veg_sabzi", "aloo_sabzi",
+         "bhindi_sabzi", "aloo_gobi", "samosa", "pakora", "roti", "puri", "oats_cooked", "banana", "apple", "orange",
+         "mango", "papaya", "potato_boiled", "cucumber", "peanuts", "almonds", "sugar", "veg_pulao", "veg_biryani"}
+LACTOSE = {"paneer", "palak_paneer", "paneer_butter_masala", "dal_makhani", "curd_rice", "raita", "kheer",
+           "gulab_jamun", "chai", "coffee_milk", "lassi_sweet", "buttermilk", "milk_whole", "milk_toned", "curd", "butter",
+           "ghee", "roti_ghee"}
+GLUTEN = {"bread_white", "bread_brown", "roti", "roti_ghee", "paratha", "aloo_paratha", "puri", "samosa", "upma", "oats_cooked"}
+ALLERGEN_EXTRA = {"peanuts": ["peanut"], "poha": ["peanut"], "almonds": ["nut"]}
+HIGHLIGHTS = {"paneer": ["calcium"], "curd": ["calcium"], "milk_whole": ["calcium"], "milk_toned": ["calcium"],
+              "palak_paneer": ["calcium", "iron"], "almonds": ["calcium", "healthy_fat"], "peanuts": ["healthy_fat"],
+              "rajma": ["iron"], "chole": ["iron"], "dal": ["iron"], "besan_chilla": ["iron"],
+              "buttermilk": ["calcium"], "raita": ["calcium"]}
+SLOTS = {"breakfast": {"egg_boiled", "egg_omelette", "egg_bhurji", "bread_brown", "poha", "upma", "idli", "dosa",
+                       "masala_dosa", "uttapam", "besan_chilla", "oats_cooked", "paratha", "aloo_paratha", "milk_toned",
+                       "milk_whole", "chai", "coffee_milk", "dhokla"},
+         "snack": {"banana", "apple", "orange", "mango", "papaya", "peanuts", "almonds", "dhokla", "buttermilk",
+                   "lassi_sweet", "curd", "egg_boiled", "samosa", "pakora", "chai", "cucumber"}}
+
+
+def food_tags(key: str) -> dict:
+    diet = NONVEG.get(key) or ("egg" if key in EGG else "vegan" if key in VEGAN else "veg")
+    allergens = (["lactose"] if key in LACTOSE else []) + (["gluten"] if key in GLUTEN else []) + ALLERGEN_EXTRA.get(key, [])
+    slots = [s for s, keys in SLOTS.items() if key in keys] or ["lunch", "dinner"]
+    return {"diet": diet, "allergens": allergens, "highlights": HIGHLIGHTS.get(key, []), "meal_slots": slots}
