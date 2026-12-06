@@ -21,9 +21,10 @@ from nutrition import router as nutrition_router  # noqa: E402
 from ai import router as ai_router  # noqa: E402
 
 # MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# NutriLens keeps its data in Supabase; MongoDB is only used by the template status routes.
+mongo_url = os.environ.get('MONGO_URL')
+client = AsyncIOMotorClient(mongo_url) if mongo_url and os.environ.get('DB_NAME') else None
+db = client[os.environ['DB_NAME']] if client else None
 
 # One entry per collection: every field a route filters, sorts or dedupes on. Add the index in the same edit as the query.
 INDEXES: dict[str, list[IndexModel]] = {
@@ -35,6 +36,8 @@ INDEXES: dict[str, list[IndexModel]] = {
 
 
 async def ensure_indexes() -> None:
+    if db is None:
+        return
     for collection, models in INDEXES.items():
         for model in models:  # one at a time so a bad spec skips only itself
             try:
@@ -118,4 +121,5 @@ async def shutdown_db_client():
     app.state.index_task.cancel()  # stop a build still running before its client closes
     with suppress(asyncio.CancelledError):
         await app.state.index_task
-    client.close()
+    if client:
+        client.close()

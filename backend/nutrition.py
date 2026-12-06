@@ -231,7 +231,7 @@ async def usda_lookup(query: str) -> dict | None:
         async with httpx.AsyncClient(timeout=12) as client:
             r = await client.get(
                 "https://api.nal.usda.gov/fdc/v1/foods/search",
-                params={"api_key": os.environ["USDA_API_KEY"], "query": q, "pageSize": 5,
+                params={"api_key": os.environ.get("USDA_API_KEY") or "DEMO_KEY", "query": q, "pageSize": 5,
                         "dataType": "Foundation,SR Legacy,Survey (FNDDS)"},
             )
         r.raise_for_status()

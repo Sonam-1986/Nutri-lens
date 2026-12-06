@@ -106,7 +106,7 @@ export async function listMealsBetween(from, to) {
 
 export async function apiPost(path, body) {
   const { data } = await supabase.auth.getSession();
-  const res = await axios.post(`${process.env.REACT_APP_BACKEND_URL}/api${path}`, body, {
+  const res = await axios.post(`${process.env.REACT_APP_BACKEND_URL || ""}/api${path}`, body, {
     headers: { Authorization: `Bearer ${data.session?.access_token}` },
   });
   return res.data;

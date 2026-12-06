@@ -2,6 +2,11 @@
 const path = require("path");
 require("dotenv").config();
 
+// Supabase URL + publishable key are browser-safe; reuse the saved server values when the REACT_APP_ copies are missing.
+process.env.REACT_APP_SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || process.env.SUPABASE_URL || "";
+process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY =
+  process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || "";
+
 // Check if we're in development/preview mode (not production build)
 // Craco sets NODE_ENV=development for start, NODE_ENV=production for build
 const isDevServer = process.env.NODE_ENV !== "production";
