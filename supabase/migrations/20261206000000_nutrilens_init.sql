@@ -131,3 +131,6 @@ drop policy if exists "food_images_delete_own" on storage.objects;
 create policy "food_images_delete_own" on storage.objects
   for delete to authenticated
   using (bucket_id = 'food-images' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Make the new tables visible to the Supabase API immediately
+notify pgrst, 'reload schema';
