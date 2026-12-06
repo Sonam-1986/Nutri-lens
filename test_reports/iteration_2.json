@@ -1,0 +1,55 @@
+{
+  "summary": "Frontend E2E with real TEST USER 1 session (Supabase) at 1920x1080. All 15 requested flows exercised in the UI: login, profile, meals (text parse, qty recalculation, food search, estimated serving), dashboard, analysis + Improve My Diet, BMI, water, history (category change, BMI/activities tabs, delete), AI diet plan, AI wellness report, consultation, wellness, weekly report, logout, cleanup. No console errors on any page. 14 of 15 flows passed. One HIGH issue: the AI wellness report recommends eggs to a Vegetarian profile.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "/api/ai/wellness-report (backend/ai.py wellness_report)", "issue": "With diet_type=vegetarian + peanut_allergy the report still recommends eggs, e.g. 'Serve with a boiled or scrambled egg on the side', 'Eggs - complete protein... (vegetarian-friendly)', and eggs listed as food sources for B12, protein and fats. The overview even says 'All suggestions below are vegetarian'. Cause: the diet is enforced only by the vague prompt line 'Respect the user's diet type'. The LLM uses the Western ovo-lacto meaning of vegetarian, but the app's DIET_ALLOWED (vegetarian = vegan+veg, no egg) does not allow eggs. Unlike diet_plan, which is limited to allowed_catalog, there is no post-check. Peanuts were handled correctly (only mentioned as excluded).", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Analysis recommendations", "issue": "The same food appears in more than one section (Paneer under Protein and Calcium, Dal under Protein and Fibre). This creates duplicate data-testids (rec-paneer, rec-paneer-add-button, rec-dal...), which breaks testability, and the repeats look redundant to the user.", "selector": "[data-testid^='rec-']", "priority": "LOW"},
+      {"component": "AddMealDialog", "issue": "Dialog state is not reset on close. Parsed items from a cancelled entry ('poha') were still shown when the dialog was reopened. A new Calculate replaces them, but a user who reopens and uses food search would save the stale items too.", "selector": "[data-testid='add-meal-dialog']", "priority": "LOW"},
+      {"component": "History / BMI delete buttons", "issue": "Delete runs right away with no confirmation (MealList has confirm-delete-meal-button, History and BMI do not). The onDelete promises have no try/catch, so a failed delete fails silently with no toast.", "selector": "[data-testid$='-delete'], [data-testid^='bmi-delete-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All app pages at 1920px", "issues": ["The content column is left-aligned with a max width of about 1000px, leaving roughly 300px of empty space on the right. Consider centring it or using a wider grid.", "Dashboard weekly chart shows a 0-4 Y axis with no bars when there is no data. An empty-state message would be clearer.", "Analysis header says '1 ENTRIES' (pluralisation)."]},
+      {"screen": "Auth page", "issue_note": "Hero image is a grilled salmon plate. It is fine visually, but it is non-vegetarian imagery in an app aimed at Indian veg/non-veg users. Optional.", "issues": ["Hero image is non-vegetarian (salmon). Consider a neutral thali image."]}
+    ]
+  },
+  "passed_flows": [
+    "Login at /auth -> /dashboard with sidebar",
+    "Profile: DOB, gender, height 175, weight 72, Moderate, Weight Maintenance, Vegetarian, Peanut Allergy saved (toast 'Profile saved'). Values persisted after reload and targets showed 2556 kcal / 86 g protein. Dashboard showed BMI 23.5 Normal and weight 72 kg.",
+    "Meals: '2 boiled eggs and 2 slices of brown bread' -> 155 + 158 = 313 kcal. Qty change recalculates (poha 248 -> 743 at qty 3). 'idli' search result added +52 kcal (total 365). 'poha' shows the Estimated serving label. Add to My Meal saved the meal; the meal list and meals-total-kcal updated.",
+    "Dashboard: calories-consumed 365, macro pie with 3 slices, weekly chart bar on Sun, goal completion 18%",
+    "Analysis table matches the day's meals. Improve My Diet showed only vegetarian, peanut-free items (no egg/chicken/fish/peanut/poha). rec-paneer-add-button added a 'Recommendation' meal that appears on /meals.",
+    "BMI 175/71.5 -> 23.3 Normal Weight. Saved and shown in bmi-history and the History BMI tab.",
+    "Water + went 3 -> 4 and persisted after reload (restored to 3 afterwards)",
+    "History Last 7 Days: meal type changed Lunch -> Dinner and persisted after reload. Deletes work for meals, BMI, activities, plans and reports.",
+    "Diet plan (AI) generated in under 60 s: 5 slots, 2695 kcal, all vegetarian and peanut-free. plan-breakfast-add-button added a meal.",
+    "Health report (AI) for Low Energy rendered and persisted after reload (but see the egg issue)",
+    "Consultation submitted -> status Pending",
+    "Wellness: Mark as done -> 'Activity logged', button shows 'Done today'",
+    "Weekly report showed the empty state for 23-29 Nov, which is correct before Sunday 8 PM IST",
+    "Logout -> /auth; /dashboard redirects to /auth after logout"
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: backend/ai.py wellness_report: define the diet explicitly in the prompt (vegetarian = no meat, fish, poultry or eggs; eggetarian allows eggs; and so on, matching DIET_ALLOWED) and list the blocked allergens. Ideally also post-filter or regenerate when forbidden terms appear in the food suggestion fields.",
+    "LOW: Deduplicate recommendation foods across sections in lib/recommend.js, or make the testids unique per section.",
+    "LOW: Reset AddMealDialog items/text when the dialog closes or after a save.",
+    "LOW: Add a confirmation and try/catch with an error toast to the History and BMI delete buttons."
+  ],
+  "critical_code_review_comments": [
+    "ai.py wellness_report enforces diet and allergy rules only through the prompt, with no server-side validation. diet_plan is safer because it is limited to allowed_catalog.",
+    "History.js Row onDelete: an async call with no error handling gives an unhandled rejection on RLS or network failure."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend-only request)", "frontend": "93% (14/15 flows; the wellness report diet compliance failed)"},
+  "test_credentials": "TEST_USER_1 read from backend env at runtime inside the automation scripts. Never printed or written anywhere. /app/memory/test_credentials.md is out of date: it still says no working account exists.",
+  "seed_data_creation": "None. Data changes on TEST USER 1 that were NOT reverted: the profile now has DOB 1992-05-14, Male, 175 cm, 72 kg, Moderate, Weight Maintenance, Vegetarian, Peanut Allergy, and full_name 'TEST_User One' (the name field was empty and is required). One consultation request ('TEST_ low energy in afternoons') remains because users cannot delete these, by design. All meals (3), the BMI record, the activity, the diet plan and the wellness report created during the test were deleted through the History UI. Water was restored to 3.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login works with TEST_USER_1 env vars (load with dotenv_values('/app/backend/.env') inside the browser_automation script, and never print them). Main testids: login-email-input/login-password-input/login-submit-button, meals-add-button, meal-text-input, calculate-nutrition-button, meal-item-row-*, meal-total-kcal, food-search-input, add-to-meal-button, history-tab-{bmi|activities|plans|reports}, history-<tab>-<id>-delete, history-meal-<id>-type. To retest: generate a wellness report with a Vegetarian profile and grep it for 'egg'. Scan Your Food (photo) and Premium/Settings/Admin were not tested."
+}

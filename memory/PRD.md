@@ -44,6 +44,11 @@ Connect NutriLens directly to the user's Supabase project with the Supabase JS c
 - Admin: food database, users, consultation status.
 
 ## Verified
+- Logged-in end-to-end test with test user 1, all against the real Supabase project:
+  - REST checks: saving and reading, privacy rules, users can't make themselves admin, storage stays private, only the owner can read photos.
+  - Testing agent UI run: 14 of 15 flows passed.
+  - Fixed afterwards: egg suggestions in vegetarian wellness reports, stale items in the meal dialog, duplicate recommendations.
+- Not done: privacy between two real users, because test user 2's login wasn't provided.
 - AI parsing, photo scan, diet plan and wellness report tested directly against the real AI.
 - All AI endpoints return 401 without a valid session.
 - All 13 pages load with no errors using a fake session.

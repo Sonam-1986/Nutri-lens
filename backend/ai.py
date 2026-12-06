@@ -39,6 +39,27 @@ def allowed_catalog(catalog: dict, ctx: Context) -> dict:
             if (e.get("diet") or "veg") in diets and not blocked.intersection(e.get("allergens") or [])}
 
 
+DIET_RULES = {
+    "vegetarian": "Indian vegetarian: NO meat, poultry, fish, seafood or EGGS (dairy is fine).",
+    "vegan": "Vegan: NO meat, poultry, fish, seafood, eggs, dairy (milk, curd, paneer, ghee, butter) or honey.",
+    "eggetarian": "Eggetarian: eggs and dairy allowed; NO meat, poultry, fish or seafood.",
+    "pescatarian": "Pescatarian: fish, seafood, eggs and dairy allowed; NO meat or poultry.",
+    "non_vegetarian": "Non-vegetarian: all foods allowed.",
+}
+ALLERGEN_WORDS = {"lactose": "milk, curd, paneer, cheese, cream, lassi, kheer and other lactose-containing dairy",
+                  "gluten": "wheat, roti, bread, semolina/rava, barley, rye and other gluten foods",
+                  "peanut": "peanuts, groundnut and peanut oil/butter", "nut": "almonds, cashews, walnuts and other tree nuts",
+                  "soy": "soy, tofu, soy milk and soya chunks"}
+
+
+def diet_rules(ctx: Context) -> str:
+    blocked = [ALLERGEN_WORDS[RESTRICTION_ALLERGEN[r]] for r in ctx.restrictions if r in RESTRICTION_ALLERGEN]
+    rules = DIET_RULES.get(ctx.diet_type or "", "No diet type set: any foods allowed.")
+    avoid = "; ".join(blocked) or "none"
+    return (f"STRICT FOOD RULES (apply to every food you mention): {rules} Must avoid due to restrictions: {avoid}. "
+            f"Other allergies: {ctx.other_allergies or 'none'}. Never suggest a forbidden food, not even as an option.")
+
+
 @router.post("/diet-plan")
 async def diet_plan(ctx: Context, authorization: str | None = Header(default=None)):
     await require_user(authorization)
@@ -78,5 +99,5 @@ Return ONLY JSON with keys:
 "recommended_foods": ["..."], "meal_suggestions": [{"meal": "Breakfast|Lunch|Dinner|Snacks", "suggestion": "..."}],
 "lifestyle": ["..."], "general_advice": ["..."], "see_doctor_when": ["..."]}"""
     ctx = body.model_dump()
-    data = extract_json(await llm_text(system, f"User context: {json.dumps(ctx)}"))
+    data = extract_json(await llm_text(f"{system}\n{diet_rules(body)}", f"User context: {json.dumps(ctx)}"))
     return {"report": data}

@@ -44,6 +44,7 @@ export const AddMealDialog = ({ open, onOpenChange, userId, date, onSaved }) => 
   const [busy, setBusy] = useState("");
 
   const reset = () => { setText(""); setItems(null); setFile(null); setError(""); };
+  const changeOpen = (o) => { if (!o) reset(); onOpenChange(o); };
 
   const calculate = async () => {
     if (!text.trim()) return setError("Describe what you ate first.");
@@ -77,7 +78,7 @@ export const AddMealDialog = ({ open, onOpenChange, userId, date, onSaved }) => 
   const missing = (items?.length ?? 0) - foundCount;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent data-testid={MEAL_FORM.dialog} className="max-w-3xl rounded-2xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Log a meal</DialogTitle>

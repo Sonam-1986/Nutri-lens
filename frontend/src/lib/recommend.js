@@ -13,7 +13,7 @@ export const allowedFoods = (foods, profile) => {
   return foods.filter((f) => f.is_active !== false && diets.includes(f.diet) && !f.allergens?.some((a) => blocked.includes(a)));
 };
 
-const pick = (foods, score, n = 3) =>
+const rank = (foods, score, n = 3) =>
   foods.map((f) => ({ f, item: foodToItem(f) }))
     .map((x) => ({ ...x, n: itemNutrition(x.item) }))
     .sort((a, b) => score(b.n, b.f) - score(a.n, a.f)).slice(0, n);
@@ -22,10 +22,16 @@ const pick = (foods, score, n = 3) =>
 export function recommend(foods, profile, totals, targets) {
   const ok = allowedFoods(foods, profile);
   const groups = [];
-  const add = (gap, reason, list) => list.length && groups.push({
-    gap, reason,
-    items: list.map(({ f, item, n }) => ({ food: f, item, nutrition: n, meal: SLOT_MEAL[f.meal_slots?.[0]] || "lunch" })),
-  });
+  const used = new Set();
+  const add = (gap, reason, list) => {
+    const fresh = list.filter(({ f }) => !used.has(f.key));
+    fresh.forEach(({ f }) => used.add(f.key));
+    return fresh.length && groups.push({
+      gap, reason,
+      items: fresh.map(({ f, item, n }) => ({ food: f, item, nutrition: n, meal: SLOT_MEAL[f.meal_slots?.[0]] || "lunch" })),
+    });
+  };
+  const pick = (list, score, n = 3) => rank(list.filter((f) => !used.has(f.key)), score, n);
   const pGap = targets.protein - totals.protein;
   if (pGap > 10) add("Protein", `About ${Math.round(pGap)} g below your protein target today.`, pick(ok, (n) => n.protein / Math.max(n.kcal, 1) * 100 + n.protein / 10));
   const fGap = targets.fibre - totals.fibre;
