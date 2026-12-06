@@ -1,0 +1,216 @@
+{
+  "theme": {
+    "default_mode": "light",
+    "theme_rationale": "NutriLens is a daily food and nutrition tracking SaaS. Clean, warm organic light surfaces (#FBFBFA / warm bone-white) with earthy moss accents foster calm, mindful dietary habits rather than stressful clinical anxiety. Dark mode toggle supported via Tailwind .dark class."
+  },
+  "brand": {
+    "name": "NutriLens",
+    "tagline": "Mindful nutrition tracking with visual precision",
+    "archetype": "ARCHETYPE 1: ORGANIC & EARTHY fused with SWISS DATA CLARITY",
+    "emotional_tone": "Clean, intelligent, encouraging, non-judgmental, tactile"
+  },
+  "typography": {
+    "font_family_headlines": "Outfit, Manrope, -apple-system, sans-serif",
+    "font_family_body": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+    "font_family_mono_numbers": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+    "hierarchy": {
+      "h1": "text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-stone-900 dark:text-stone-50",
+      "h2": "text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 dark:text-stone-100",
+      "h3": "text-lg sm:text-xl font-semibold tracking-tight text-stone-800 dark:text-stone-200",
+      "h4_card": "text-sm sm:text-base font-semibold text-stone-800 dark:text-stone-200",
+      "body": "text-sm sm:text-base text-stone-600 dark:text-stone-400 leading-relaxed",
+      "caption_overline": "text-xs font-semibold tracking-[0.18em] uppercase text-stone-500 dark:text-stone-400",
+      "data_stat": "font-mono font-bold tracking-tight text-2xl sm:text-3xl"
+    }
+  },
+  "colors": {
+    "primary": {
+      "emerald_moss": "#166534",
+      "emerald_moss_hover": "#14532d",
+      "emerald_light": "#dcfce7",
+      "tailwind_class": "bg-emerald-700 hover:bg-emerald-800 text-white dark:bg-emerald-600 dark:hover:bg-emerald-700"
+    },
+    "macro_colors": {
+      "calories": {
+        "text": "text-stone-900 dark:text-stone-100",
+        "bg": "bg-stone-900 dark:bg-stone-100",
+        "light_bg": "bg-stone-100 dark:bg-stone-800",
+        "border": "border-stone-300 dark:border-stone-700"
+      },
+      "protein": {
+        "hex": "#EA580C",
+        "text": "text-amber-700 dark:text-amber-400",
+        "bg": "bg-amber-600",
+        "light_bg": "bg-amber-50 dark:bg-amber-950/40",
+        "border": "border-amber-200 dark:border-amber-800/60",
+        "label": "Protein"
+      },
+      "carbs": {
+        "hex": "#0D9488",
+        "text": "text-teal-700 dark:text-teal-400",
+        "bg": "bg-teal-600",
+        "light_bg": "bg-teal-50 dark:bg-teal-950/40",
+        "border": "border-teal-200 dark:border-teal-800/60",
+        "label": "Carbs"
+      },
+      "fat": {
+        "hex": "#84CC16",
+        "text": "text-lime-800 dark:text-lime-300",
+        "bg": "bg-lime-600",
+        "light_bg": "bg-lime-50 dark:bg-lime-950/40",
+        "border": "border-lime-200 dark:border-lime-800/60",
+        "label": "Fat"
+      }
+    },
+    "surfaces": {
+      "background_light": "bg-[#FAFAF9]",
+      "card_light": "bg-white border border-stone-200/80 shadow-sm",
+      "background_dark": "dark:bg-stone-950",
+      "card_dark": "dark:bg-stone-900/90 dark:border-stone-800",
+      "nav_glass": "backdrop-blur-md bg-white/80 dark:bg-stone-900/80 border-b border-stone-200/80 dark:border-stone-800"
+    }
+  },
+  "layout_and_grids": {
+    "dashboard_bento": "grid grid-cols-1 md:grid-cols-12 gap-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto",
+    "hero_macro_card": "md:col-span-8 bg-white dark:bg-stone-900 rounded-2xl p-6 border border-stone-200/80 dark:border-stone-800 shadow-sm",
+    "quick_action_card": "md:col-span-4 bg-emerald-950 text-white rounded-2xl p-6 flex flex-col justify-between shadow-sm relative overflow-hidden",
+    "macro_pills_grid": "grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6",
+    "meal_log_section": "md:col-span-8 space-y-4",
+    "sidebar_or_history_section": "md:col-span-4 space-y-6",
+    "date_navigation_bar": "flex items-center justify-between bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 px-4 py-2.5 rounded-xl shadow-xs"
+  },
+  "component_specifications": {
+    "navigation_header": {
+      "path": "src/components/Navbar.js",
+      "elements": [
+        "Brand Logo icon with 'NutriLens' wordmark and status pill",
+        "Nav links: Dashboard, Log Meal, Goals, Profile (visible on desktop)",
+        "User Profile Dropdown / Logout button with testid='logout-button'",
+        "Date Quick Indicator & Add Meal modal trigger button with testid='nav-add-meal-button'"
+      ],
+      "bg_rule": "MUST NOT BE TRANSPARENT. Use backdrop-blur-md bg-white/90 dark:bg-stone-900/90 border-b border-stone-200 dark:border-stone-800"
+    },
+    "auth_page": {
+      "path": "src/components/Auth.js",
+      "features": [
+        "Tabs for Login and Register (data-testid='auth-tab-login', data-testid='auth-tab-register')",
+        "Email, Password inputs with clear validation errors",
+        "Full support for 'Check your email to confirm' verification banner state (per problem statement)",
+        "Resend confirmation or back to login option",
+        "Supabase Auth integration using direct Supabase JS client"
+      ]
+    },
+    "macro_progress_ring_or_bars": {
+      "path": "src/components/MacroOverview.js",
+      "features": [
+        "Today's total calories vs daily goal (with remaining / percentage indicator)",
+        "Protein, Carbs, Fat breakdown with progress bars, gram counts, and targets",
+        "Calorie badge indicating status (e.g. 'On Track', '350 kcal remaining')",
+        "Uses distinct semantic macro palette (Protein=amber, Carbs=teal, Fat=lime)"
+      ]
+    },
+    "add_meal_dialog": {
+      "path": "src/components/AddMealDialog.js",
+      "features": [
+        "Photo upload with drag-and-drop or file select + live preview (uploads to Supabase Storage food_images bucket)",
+        "Input: Meal Name (required, e.g. 'Grilled Salmon Salad')",
+        "Select: Meal Type (Breakfast, Lunch, Dinner, Snack)",
+        "Numeric Inputs: Calories (kcal), Protein (g), Carbs (g), Fat (g)",
+        "Textarea: Notes / Ingredients",
+        "Save button with loading state (data-testid='save-meal-button')",
+        "Fallback thumbnail if photo not uploaded"
+      ]
+    },
+    "meal_log_list": {
+      "path": "src/components/MealList.js",
+      "features": [
+        "Grouped by meal type or chronological order",
+        "Thumbnail photo for each meal with private Supabase signed URL or authenticated bucket URL",
+        "Badge for meal category (Breakfast, Lunch, Dinner, Snack)",
+        "Macros quick summary tag (e.g. '450 kcal · 38g P · 12g C · 18g F')",
+        "Delete meal confirmation with testid='delete-meal-button-[id]'",
+        "Empty state with illustration or inviting graphic to log first meal"
+      ]
+    },
+    "date_navigation": {
+      "path": "src/components/DateNavigator.js",
+      "features": [
+        "Previous Day button (data-testid='prev-date-button')",
+        "Next Day button (data-testid='next-date-button')",
+        "Today shortcut button (data-testid='today-date-button')",
+        "Formatted readable date header (e.g. 'Today, Dec 14' or 'Wednesday, Oct 24')"
+      ]
+    },
+    "profile_goals_page": {
+      "path": "src/components/ProfileGoals.js",
+      "features": [
+        "Form to set and update daily target calories, target protein, target carbs, target fat",
+        "User display name / dietary preferences",
+        "Save goals button (data-testid='save-goals-button') with toast feedback"
+      ]
+    }
+  },
+  "image_urls": {
+    "curated_food_photos": [
+      {
+        "category": "healthy_salmon_plate",
+        "description": "Grilled salmon fillet with vegetable garnish and fork",
+        "url": "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDR8MHwxfHNlYXJjaHwxfHxoZWFsdGh5JTIwbWVhbCUyMHBsYXRlJTIwc2FsYWQlMjBzYWxtb258ZW58MHx8fHwxNzk2NTM5MTA1fDA&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "vegetable_salad_bowl",
+        "description": "Fresh crisp garden salad with dressing and croutons",
+        "url": "https://images.unsplash.com/photo-1546793665-c74683f339c1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDR8MHwxfHNlYXJjaHwyfHxoZWFsdGh5JTIwbWVhbCUyMHBsYXRlJTIwc2FsYWQlMjBzYWxtb258ZW58MHx8fHwxNzk2NTM5MTA1fDA&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "grilled_bowl_avocado",
+        "description": "Grilled protein bowl with avocado slices and quinoa",
+        "url": "https://images.unsplash.com/photo-1611599537845-1c7aca0091c0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDR8MHwxfHNlYXJjaHwzfHxoZWFsdGh5JTIwbWVhbCUyMHBsYXRlJTIwc2FsYWQlMjBzYWxtb258ZW58MHx8fHwxNzk2NTM5MTA1fDA&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "breakfast_bowl_avocado",
+        "description": "Ceramic breakfast bowl with fresh poached egg and avocado",
+        "url": "https://images.unsplash.com/photo-1584079822534-ded0800c615a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwzfHxhdm9jYWRvJTIwdG9hc3QlMjBicmVha2Zhc3QlMjBib3dsfGVufDB8fHx8MTc5NjUzOTEwNXww&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "brunch_table_spread",
+        "description": "Breakfast table with toast, fruit bowls, and wholesome ingredients",
+        "url": "https://images.unsplash.com/photo-1789365533151-996e69a11071?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwyfHxhdm9jYWRvJTIwdG9hc3QlMjBicmVha2Zhc3QlMjBib3dsfGVufDB8fHx8MTc5NjUzOTEwNXww&ixlib=rb-4.1.0&q=85"
+      }
+    ]
+  },
+  "supabase_architecture_and_security": {
+    "client_rule": "Connect using '@supabase/supabase-js' client initialized with REACT_APP_SUPABASE_URL and REACT_APP_SUPABASE_ANON_KEY (or publishable key).",
+    "no_mock_data_rule": "CRITICAL: Do not use mock data or localStorage fallback as a replacement for Supabase. Direct CRUD to Supabase PostgreSQL and Storage.",
+    "tables_required": [
+      {
+        "table": "profiles",
+        "columns": "id UUID PRIMARY KEY REFERENCES auth.users(id), email TEXT, display_name TEXT, daily_calorie_target INT DEFAULT 2000, daily_protein_target INT DEFAULT 140, daily_carbs_target INT DEFAULT 200, daily_fat_target INT DEFAULT 65, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now()",
+        "rls": "ENABLE ROW LEVEL SECURITY; Users can SELECT, INSERT, UPDATE their own profile where auth.uid() = id"
+      },
+      {
+        "table": "meals",
+        "columns": "id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE, name TEXT NOT NULL, meal_type TEXT NOT NULL CHECK (meal_type IN ('breakfast','lunch','dinner','snack')), calories INT NOT NULL DEFAULT 0, protein INT DEFAULT 0, carbs INT DEFAULT 0, fat INT DEFAULT 0, notes TEXT, image_url TEXT, logged_date DATE NOT NULL DEFAULT CURRENT_DATE, created_at TIMESTAMPTZ DEFAULT now()",
+        "rls": "ENABLE ROW LEVEL SECURITY; Users can SELECT, INSERT, UPDATE, DELETE their own meals where auth.uid() = user_id"
+      }
+    ],
+    "storage_bucket": {
+      "name": "food_images",
+      "privacy": "Private to uploader or accessible only by authenticated owner. Use user folder paths: `${user.id}/${Date.now()}_${file.name}` and create signed URLs or authenticated RLS storage policies."
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. You have .js files not .tsx files. Keep components in JavaScript (React JSX).",
+    "2. Connect directly to Supabase using '@supabase/supabase-js'. Ensure environment variables are loaded properly.",
+    "3. Set up the SQL migrations in Supabase or backend to create 'profiles', 'meals', and the 'food_images' storage bucket with RLS enabled.",
+    "4. Handle authentication states cleanly: Unauthenticated -> Login/Register (with 'Check your email to confirm' screen). Authenticated -> Dashboard / Log / Goals.",
+    "5. Every interactive button, input, modal trigger, and key data item MUST contain explicit data-testid attributes for automated testing (e.g. data-testid='login-email-input', data-testid='login-password-input', data-testid='login-submit-button', data-testid='register-submit-button', data-testid='nav-add-meal-button', data-testid='save-meal-button', data-testid='meal-card-[id]', data-testid='delete-meal-button-[id]', data-testid='prev-date-button', data-testid='next-date-button', data-testid='today-date-button', data-testid='save-goals-button', data-testid='logout-button').",
+    "6. Use Sonner for toasts ('sonner' package already in package.json).",
+    "7. Never use full-screen transparent backgrounds on headers or dropdowns. Ensure solid or crystal-glass with borders."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": {
+    "design_tone": "Warm organic stone + emerald moss + tactile macro pills. Do not use generic cold blue SaaS styling.",
+    "spacing_philosophy": "Generous spacing (p-6, p-8, gap-6). Avoid cramming cards and controls.",
+    "interaction_polish": "Add hover states on every button, interactive card lift, and loading spinners during image upload and auth operations."
+  }
+}
