@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 import re
 import uuid
@@ -49,27 +50,41 @@ def catalog_prompt(catalog: dict) -> str:
                      for k, e in catalog.items())
 
 
-async def llm_text(system: str, text: str, image_b64: str | None = None, model=("anthropic", "claude-sonnet-4-6")) -> str:
+FALLBACK_MODEL = ("gemini", "gemini-3-flash-preview")
+
+
+async def _llm_once(system: str, text: str, image_b64: str | None, model: tuple) -> str:
     chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=system)
     chat.with_model(*model)
     msg = UserMessage(text=text, file_contents=[ImageContent(image_base64=image_b64)] if image_b64 else None)
+    out = ""
+    async for ev in chat.stream_message(msg):
+        if isinstance(ev, TextDelta):
+            out += ev.content
+        elif isinstance(ev, StreamDone):
+            break
+    if not out.strip():
+        raise RuntimeError("empty AI response")
+    return out
 
-    async def run() -> str:
-        out = ""
-        async for ev in chat.stream_message(msg):
-            if isinstance(ev, TextDelta):
-                out += ev.content
-            elif isinstance(ev, StreamDone):
-                break
-        return out
 
-    try:
-        return await asyncio.wait_for(run(), timeout=50)
-    except asyncio.TimeoutError:
+async def llm_text(system: str, text: str, image_b64: str | None = None, model=("anthropic", "claude-sonnet-4-6")) -> str:
+    models = [model] + ([FALLBACK_MODEL] if tuple(model) != FALLBACK_MODEL else [])
+    last_err: Exception | None = None
+    for m in models:
+        try:
+            return await asyncio.wait_for(_llm_once(system, text, image_b64, m), timeout=40)
+        except asyncio.TimeoutError as e:
+            last_err = e
+        except Exception as e:  # provider errors (auth, rate limits, outages) -> try fallback model
+            if "budget" in str(e).lower() or "402" in str(e):
+                raise HTTPException(402, "AI balance is exhausted, please top up the Universal Key balance.")
+            last_err = e
+        logging.warning("LLM %s failed: %s", m, str(last_err)[:200])
+    if isinstance(last_err, asyncio.TimeoutError):
         raise HTTPException(504, "The AI took too long to respond. Please try again.")
-    except Exception as e:  # provider errors (rate limits, outages)
-        busy = "rate" in str(e).lower() or "429" in str(e)
-        raise HTTPException(503, "The AI service is busy, please try again in a minute." if busy else "The AI service is unavailable right now, please try again.")
+    busy = "rate" in str(last_err).lower() or "429" in str(last_err)
+    raise HTTPException(503, "The AI service is busy, please try again in a minute." if busy else "The AI service is unavailable right now, please try again.")
 
 
 def extract_json(out: str) -> dict:
