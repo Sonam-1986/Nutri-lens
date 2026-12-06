@@ -55,7 +55,15 @@ TEXT_FALLBACKS = [("gemini", "gemini-3-flash-preview"), ("openai", "gpt-5.4-mini
 IMAGE_FALLBACKS = [("gemini", "gemini-3-flash-preview"), ("anthropic", "claude-sonnet-4-6")]
 AI_DEADLINE = 50  # seconds: stay under the 60 s proxy limit
 # The Universal Key limits parallel requests; queue our calls so they don't trip "concurrent_request_limit" (429).
-_llm_slots = asyncio.Semaphore(2)
+_llm_slots_by_loop: dict = {}
+
+
+def _llm_slots() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    if loop not in _llm_slots_by_loop:
+        _llm_slots_by_loop.clear()  # old loops are gone; keep one semaphore per live loop
+        _llm_slots_by_loop[loop] = asyncio.Semaphore(2)
+    return _llm_slots_by_loop[loop]
 
 
 async def _llm_once(system: str, text: str, image_b64: str | None, model: tuple) -> str:
@@ -85,7 +93,7 @@ async def llm_text(system: str, text: str, image_b64: str | None = None, model=(
         if remaining < 3:
             break
         try:
-            async with _llm_slots:
+            async with _llm_slots():
                 remaining = deadline - time.monotonic()
                 if remaining < 3:
                     break

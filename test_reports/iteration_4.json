@@ -1,0 +1,29 @@
+{
+  "summary": "Backend-only test of the NutriLens AI-unavailable fix. I called the functions in nutrition.py directly with the real EMERGENT_LLM_KEY. All 8 pytest tests passed: (1) 7 parallel llm_text calls via asyncio.gather all returned text in 6.2s, with no 429 and no 503; (2) the invalid model ('anthropic','claude-nonexistent-model') fell back and returned 'Hello!' in 0.9s; (3) an image call with ('openai','gpt-5.4') returned a description; (4) offline_parse gave the expected results for all 3 phrases: '2 dosa' -> dosa 2; '2 roti, dal, 150g rice with curd' -> roti 2, dal, rice_white 150 g, curd; 'one masala dosa + sambar' -> masala_dosa 1, sambar, with no plain dosa; (5) parse_meal falls back to offline_parse when llm_text raises 503, and still passes a 402 through. A separate stress run of 8 parallel real parse_meal calls in one event loop: 8/8 parsed by the AI, offline fallback never used, 19.2s total (the semaphore lets 2 calls run at a time). The HTTP server and UI were not tested: backend/.env and frontend/.env are missing in preview (a known, separate issue).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "nutrition.py _llm_slots = asyncio.Semaphore(2) at module level", "issue": "In Python 3.11 the semaphore gets tied to the first event loop that has to wait on it. If the same process later uses it from another loop (my stress script ran asyncio.run twice), every call fails with 'Semaphore ... is bound to a different event loop'. Every model in the chain then fails, llm_text raises 503 and parse_meal silently drops to offline matching. Not a problem under a normal single-loop uvicorn worker, but fragile for tests, scripts and background jobs. Fix: create the semaphore lazily for each running loop, e.g. a dict keyed by asyncio.get_running_loop(), or create it in a startup hook."},
+      {"endpoint": "llm_text throughput", "issue": "With only 2 slots, 8 queued parse calls took 19s. With many users at once, queued requests can reach the 50s AI_DEADLINE: text meals then degrade to offline_parse (good), but image scans and other llm_text callers will still return 504/503. The limit also applies per worker process, so N uvicorn workers allow 2N parallel calls, which may again hit the key's concurrency limit."},
+      {"endpoint": "offline_parse", "issue": "Foods not in the catalog (e.g. 'pasta with cheese', 'naan') come back with key=None and grams_per_unit=100 as a placeholder. This is acceptable for a fallback, but the UI should mark the result as approximate."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_llm_resilience.py", "/app/backend/tests/stress_parse_meal.py", "/app/test_reports/pytest/llm_resilience.xml"],
+  "action_items": [
+    "Optional hardening: make _llm_slots loop-safe (create it lazily for each running event loop) so a reused process or test harness cannot turn every AI call into a 503.",
+    "Consider sharing the concurrency limit across workers if uvicorn runs more than one worker, and show users a 'queued/busy' message for image scans when the deadline is hit."
+  ],
+  "critical_code_review_comments": [
+    "The module-level asyncio.Semaphore is tied to one event loop (see minor issue above).",
+    "llm_text retries the preferred model once and then walks the fallback chain inside a single 50s deadline. Budget/402 errors raise immediately. On 429 errors it backs off outside the semaphore. The logic is sound.",
+    "LiteLLM still prints noisy 'Give Feedback' messages and Pydantic serializer warnings for fallback calls. These are harmless."
+  ],
+  "updated_files": ["/app/backend/tests/test_llm_resilience.py", "/app/backend/tests/stress_parse_meal.py"],
+  "success_rate": {"backend": "100% (8/8 pytest + 8/8 parallel stress in one loop)", "frontend": "not tested (out of scope)"},
+  "seed_data_creation": "None. No DB writes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && export $(tr '\\0' '\\n' < /proc/$(pgrep -f 'uvicorn server:app'|head -1)/environ | grep EMERGENT_LLM_KEY) && /root/.venv/bin/python -m pytest tests/test_llm_resilience.py -n 0 -s. Stress: PYTHONPATH=/app/backend RUNS=1 /root/.venv/bin/python tests/stress_parse_meal.py (RUNS=2 reproduces the semaphore loop-binding issue).",
+  "rca of the issue": "The original error came from the Universal Key's concurrent_request_limit (429) on parallel requests: llm_text raised 503 'AI service unavailable'. Fix confirmed: the semaphore limits calls to 2 at a time, 429s trigger a backoff and retry, other models are tried in turn, and parse_meal falls back to offline matching. 7-8 parallel calls now all succeed."
+}
