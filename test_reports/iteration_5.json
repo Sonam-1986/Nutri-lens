@@ -1,0 +1,19 @@
+{
+  "summary": "Preview env fix verified. Frontend at preview URL loads with no 'Missing REACT_APP_SUPABASE_URL' error, no dev overlay, no Supabase/page errors in console. craco maps SUPABASE_URL/PUBLISHABLE_KEY (present in frontend process env). /dashboard unauthenticated redirects to /auth (login form) without crash. Backend boots cleanly (MONGO_URL KeyErrors in log are from earlier boots only; latest 3 startups clean). analyze/scan/diet-plan return 401 for no header, invalid bearer and 'Bearer undefined' via preview URL. Same-origin /api/ fetch returns 200. No login/signup performed per user choice.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "/api/nutrition/scan", "issue": "Pydantic body validation (image_base64 min_length=100) runs before auth, so unauthenticated bad bodies get 422 instead of 401. Harmless, informational."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [
+    {"screen": "Routing", "issues": ["/login and /signup are not real routes; they fall through to landing '/'. Login page is /auth. Only matters if links/bookmarks use /login or /signup."]}
+  ]},
+  "test_report_links": ["/app/backend/tests/test_preview_env_auth.py", "/app/test_reports/pytest/preview_env.xml"],
+  "action_items": ["Optional: add /login and /signup redirects to /auth (signup tab) if those URLs are expected."],
+  "critical_code_review_comments": ["api.js sends 'Bearer undefined' when no session; backend correctly 401s, but consider skipping the header or redirecting to /auth client-side."],
+  "updated_files": ["/app/backend/tests/test_preview_env_auth.py"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "test_credentials": "Not used (user said no login testing)",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "No .env files; env injected via supervisor (emergent-env-exec). Preview URL is in $preview_endpoint; test file falls back to it when REACT_APP_BACKEND_URL is unset. Auth page route is /auth."
+}
