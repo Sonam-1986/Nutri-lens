@@ -51,6 +51,11 @@ def catalog_prompt(catalog: dict) -> str:
 
 
 FALLBACK_MODEL = ("gemini", "gemini-3-flash-preview")
+TEXT_FALLBACKS = [("gemini", "gemini-3-flash-preview"), ("openai", "gpt-5.4-mini"), ("anthropic", "claude-haiku-4-5-20251001")]
+IMAGE_FALLBACKS = [("gemini", "gemini-3-flash-preview"), ("anthropic", "claude-sonnet-4-6")]
+AI_DEADLINE = 50  # seconds: stay under the 60 s proxy limit
+# The Universal Key limits parallel requests; queue our calls so they don't trip "concurrent_request_limit" (429).
+_llm_slots = asyncio.Semaphore(2)
 
 
 async def _llm_once(system: str, text: str, image_b64: str | None, model: tuple) -> str:
@@ -69,17 +74,31 @@ async def _llm_once(system: str, text: str, image_b64: str | None, model: tuple)
 
 
 async def llm_text(system: str, text: str, image_b64: str | None = None, model=("anthropic", "claude-sonnet-4-6")) -> str:
-    models = [model] + ([FALLBACK_MODEL] if tuple(model) != FALLBACK_MODEL else [])
+    """Call the AI with retries and automatic fallback to other providers, within one deadline."""
+    model = tuple(model)
+    chain = [model] + [m for m in (IMAGE_FALLBACKS if image_b64 else TEXT_FALLBACKS) if m != model]
+    attempts = [chain[0], chain[0]] + chain[1:]  # retry the preferred model once before switching
+    deadline = time.monotonic() + AI_DEADLINE
     last_err: Exception | None = None
-    for m in models:
+    for i, m in enumerate(attempts):
+        remaining = deadline - time.monotonic()
+        if remaining < 3:
+            break
         try:
-            return await asyncio.wait_for(_llm_once(system, text, image_b64, m), timeout=40)
+            async with _llm_slots:
+                remaining = deadline - time.monotonic()
+                if remaining < 3:
+                    break
+                return await asyncio.wait_for(_llm_once(system, text, image_b64, m), timeout=min(30, remaining))
         except asyncio.TimeoutError as e:
             last_err = e
-        except Exception as e:  # provider errors (auth, rate limits, outages) -> try fallback model
-            if "budget" in str(e).lower() or "402" in str(e):
+        except Exception as e:  # provider errors (auth, rate limits, outages) -> retry / fallback
+            msg = str(e).lower()
+            if "budget" in msg or "402" in msg:
                 raise HTTPException(402, "AI balance is exhausted, please top up the Universal Key balance.")
             last_err = e
+            if "429" in msg or "rate" in msg or "concurrent" in msg:
+                await asyncio.sleep(min(1.5 * (i + 1), 4))
         logging.warning("LLM %s failed: %s", m, str(last_err)[:200])
     if isinstance(last_err, asyncio.TimeoutError):
         raise HTTPException(504, "The AI took too long to respond. Please try again.")
@@ -137,8 +156,56 @@ async def require_user(authorization: str | None) -> str:
     return r.json()["id"]
 
 
+_NUM_WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "half": 0.5, "ek": 1, "do": 2, "teen": 3}
+
+
+def _norm(t: str) -> str:
+    return re.sub(r"[^a-z0-9 ]+", " ", t.lower()).strip()
+
+
+def offline_parse(text: str, catalog: dict) -> list[dict]:
+    """Match a typed meal against the food database without AI (used when every AI provider is down)."""
+    names = []
+    for key, e in catalog.items():
+        for n in [e["name"], key.replace("_", " "), *e["aliases"].split(",")]:
+            for part in re.split(r"[/()]", n):
+                if _norm(part):
+                    names.append((_norm(part), key))
+    names.sort(key=lambda x: -len(x[0]))
+    items = []
+    for piece in re.split(r",|;|\+|&|\band\b|\bwith\b|\baur\b|\n", text, flags=re.I):
+        words = _norm(piece)
+        if not words:
+            continue
+        qty, unit, rest = None, None, words
+        m = re.match(r"^(\d+(?:\.\d+)?)\s*(g|gm|gms|grams?|ml)?\b\s*(.*)$", rest)
+        if m:
+            qty, unit, rest = float(m.group(1)), ("g" if m.group(2) else None), m.group(3)
+        else:
+            first, _, tail = rest.partition(" ")
+            if first in _NUM_WORDS:
+                qty, rest = _NUM_WORDS[first], tail
+        padded = f" {rest} "
+        key = next((k for n, k in names if f" {n} " in padded or f" {n}s " in padded), None)
+        if key is None:
+            key = next((k for n, k in names if len(n) >= 4 and n in rest), None)
+        entry_units = catalog[key]["units"] if key else {}
+        if unit is None and key:
+            unit = next((u for u in entry_units if u != "g" and re.search(rf"\b{re.escape(_norm(u))}s?\b", rest)), None)
+        items.append({"input": piece.strip(), "key": key, "name": catalog[key]["name"] if key else rest.strip(),
+                      "quantity": qty, "unit": unit or (catalog[key]["default_unit"] if key else "serving"),
+                      "portion_given": qty is not None, "usda_query": rest.strip(), "grams_per_unit": 100})
+    return items
+
+
 async def parse_meal(text: str, catalog: dict) -> list[dict]:
-    return extract_json(await llm_text(build_system(catalog), text)).get("items", [])
+    try:
+        return extract_json(await llm_text(build_system(catalog), text)).get("items", [])
+    except HTTPException as e:
+        if e.status_code in (502, 503, 504):
+            logging.warning("AI unavailable (%s), using offline food matching", e.status_code)
+            return offline_parse(text, catalog)
+        raise
 
 
 def _usda_value(nutrients: list[dict], *names: str) -> float:

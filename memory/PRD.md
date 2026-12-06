@@ -62,3 +62,9 @@ Connect NutriLens directly to the user's Supabase project with the Supabase JS c
 - P0: user runs migration 003 and provides a confirmed test account → full end-to-end test.
 - P1: personal USDA key (the demo key is rate-limited); AI endpoints should return 401 before checking the request body.
 - P2: notifications UI, weekly/monthly reports, an admin editor for plans and wellness content.
+
+## AI reliability fix (2026-12-06)
+- Root cause of "AI service unavailable": the Universal Key rejects too many parallel AI requests (429 concurrent_request_limit), plus occasional provider errors.
+- Fix in backend/nutrition.py `llm_text`: max 2 AI calls at once (queue), retry preferred model once, then fall back to Gemini 3 Flash → GPT-5.4 mini → Claude Haiku 4.5 (photos: Gemini → Claude Sonnet), all inside a 50 s deadline.
+- Typed meals: if every AI provider fails, `offline_parse` matches the text against the food database (e.g. "2 dosa", "2 roti, dal, 150g rice"), so meal logging still works.
+- Verified: 6 parallel AI calls all succeed (~6 s). Preview environment still lacks its .env settings (Mongo, Supabase, USDA) and frontend packages, so the fix goes live on redeploy.
