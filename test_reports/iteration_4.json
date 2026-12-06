@@ -1,0 +1,20 @@
+{
+  "summary": "Smoke test after adding REACT_APP_SUPABASE_URL / REACT_APP_SUPABASE_PUBLISHABLE_KEY. Frontend loads (landing renders, no blank page, no 'Missing REACT_APP_SUPABASE_URL' error, no page errors). /auth renders Log in + Create account tabs with all inputs. The Supabase client initialises and reaches the real project: an invalid sign-in returns a Supabase 400 and the UI shows 'Invalid login credentials', which proves the URL and key are valid. GET /api/ returns 200 {message: Hello World}. GET /health returns {status: ok} on internal port 8001, but on the public URL it serves the React index.html, because ingress only sends /api/* to the backend.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/health", "issue": "Defined on app root (not /api). Works internally (localhost:8001/health -> {status: ok}) but public URL /health returns frontend HTML; /api/health is 404. Fine for k8s probes; if external health checks are needed, also expose /api/health."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_smoke_health.py"],
+  "action_items": ["Optional: add /api/health alias if health must be reachable via the public URL", "Backend vars SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY / USDA_API_KEY still not in backend/.env (known; not tested)"],
+  "critical_code_review_comments": ["supabase.js throws at import time when env missing, which blanks the whole app; consider rendering a friendly config-error screen instead"],
+  "updated_files": ["/app/backend/tests/test_smoke_health.py"],
+  "success_rate": {"backend": "100% (in-scope)", "frontend": "100%"},
+  "test_credentials": "/app/memory/test_credentials.md missing; no accounts created (only a failed sign-in attempt with a nonexistent TEST email)",
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Auth route is /auth (not /login). Testids: auth-tab-login, auth-tab-register, login-email-input, login-password-input, login-submit-button, login-forgot-password-link, register-name-input, register-email-input, register-password-input, register-password-confirm-input. Landing: landing-login-link, landing-get-started. No test credentials available."
+}
