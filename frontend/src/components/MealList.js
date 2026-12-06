@@ -24,9 +24,15 @@ const MealCard = ({ meal, onDelete, i }) => (
       </div>
       <p className="mt-1 font-semibold text-stone-900 truncate">{meal.name}</p>
       <p className="mt-0.5 font-mono text-xs text-stone-500">
-        {r(meal.calories)} kcal · <span className="text-amber-700">{r(meal.protein)}g P</span> · <span className="text-teal-700">{r(meal.carbs)}g C</span> · <span className="text-lime-800">{r(meal.fat)}g F</span>
+        <b className="text-stone-900">{r(meal.calories)} kcal</b> · <span className="text-orange-600">{r(meal.protein)}g P</span> · <span className="text-cyan-700">{r(meal.carbs)}g C</span> · <span className="text-yellow-700">{r(meal.fat)}g F</span>
+        {" "}· <span className="text-emerald-700">{r(meal.fibre ?? 0)}g fibre</span> · <span className="text-pink-600">{r(meal.sugar ?? 0)}g sugar</span> · <span className="text-indigo-600">{r(meal.sodium ?? 0)}mg Na</span>
       </p>
-      {meal.notes && <p className="mt-1 text-xs text-stone-500 truncate">{meal.notes}</p>}
+      {meal.items?.length > 0 && (
+        <p className="mt-1 text-xs text-stone-500 truncate">
+          {meal.items.map((i) => `${i.quantity} ${i.unit === "g" ? "g" : i.unit} ${i.name}`).join(" · ")}
+        </p>
+      )}
+      {!meal.items?.length && meal.notes && <p className="mt-1 text-xs text-stone-500 truncate">{meal.notes}</p>}
     </div>
     <Button data-testid={DASH.deleteMeal(meal.id)} variant="ghost" size="icon" className="self-center text-stone-400 hover:text-red-600" onClick={() => onDelete(meal)} aria-label="Delete meal">
       <Trash2 className="h-4 w-4" />

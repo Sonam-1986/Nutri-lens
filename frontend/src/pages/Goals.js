@@ -43,7 +43,7 @@ export default function Goals() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9]">
+    <div className="min-h-screen bg-[#F7FAF7]">
       <Navbar />
       <main data-testid={GOALS.page} className="max-w-2xl mx-auto px-4 sm:px-8 py-10">
         <p className="text-xs font-semibold tracking-[0.18em] uppercase text-stone-500">Profile</p>

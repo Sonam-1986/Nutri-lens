@@ -73,7 +73,7 @@ export default function AuthPage() {
   );
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-[1.1fr_1fr] bg-[#FAFAF9]">
+    <div className="min-h-screen grid lg:grid-cols-[1.1fr_1fr] bg-[#F7FAF7]">
       <div className="relative hidden lg:block">
         <img src={HERO} alt="Healthy bowl" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/85 via-emerald-950/20 to-transparent" />

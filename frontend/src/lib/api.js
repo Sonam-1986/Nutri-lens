@@ -35,6 +35,12 @@ export async function listMeals(date) {
   return meals.map((m) => ({ ...m, image_url: byPath[m.image_path] || null }));
 }
 
+export async function listMealsRange(from, to) {
+  return unwrap(
+    await supabase.from("meals").select("eaten_at, calories").gte("eaten_at", from).lt("eaten_at", to)
+  );
+}
+
 async function uploadImage(userId, file) {
   const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
   const path = `${userId}/${crypto.randomUUID()}.${ext}`;

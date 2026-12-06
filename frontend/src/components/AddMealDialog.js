@@ -1,17 +1,16 @@
 import { useState } from "react";
-import { ImagePlus, Loader2 } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Calculator, ImagePlus, Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { NutritionItemsEditor } from "@/components/NutritionItemsEditor";
 import { createMeal } from "@/lib/api";
+import { analyzeMeal, sumItems, toMealRecord, NUTRIENTS } from "@/lib/nutrition";
 import { MEAL_FORM } from "@/constants/testIds";
 
 const TYPES = ["breakfast", "lunch", "dinner", "snack"];
-const EMPTY = { name: "", meal_type: "lunch", calories: "", protein: "", carbs: "", fat: "", notes: "" };
-const NUMS = [["calories", "Calories (kcal)"], ["protein", "Protein (g)"], ["carbs", "Carbs (g)"], ["fat", "Fat (g)"]];
 
 const eatenAt = (date) => {
   const now = new Date();
@@ -20,82 +19,110 @@ const eatenAt = (date) => {
   return d.toISOString();
 };
 
+const Totals = ({ items }) => {
+  const t = sumItems(items);
+  return (
+    <div data-testid={MEAL_FORM.totals} className="rounded-xl bg-emerald-950 text-white p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">Meal total</p>
+      <div className="mt-2 grid grid-cols-4 sm:grid-cols-7 gap-3">
+        {NUTRIENTS.map((n) => (
+          <div key={n.key}>
+            <p data-testid={MEAL_FORM.total(n.key)} className="font-mono text-lg font-bold">{n.key === "kcal" || n.key === "sodium" ? Math.round(t[n.key]) : t[n.key]}</p>
+            <p className="text-[11px] text-emerald-200">{n.label} ({n.unit})</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 export const AddMealDialog = ({ open, onOpenChange, userId, date, onSaved }) => {
-  const [form, setForm] = useState(EMPTY);
+  const [text, setText] = useState("");
+  const [mealType, setMealType] = useState("lunch");
+  const [items, setItems] = useState(null);
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const [busy, setBusy] = useState("");
+
+  const reset = () => { setText(""); setItems(null); setFile(null); setError(""); };
+
+  const calculate = async () => {
+    if (!text.trim()) return setError("Describe what you ate first.");
+    setBusy("calc"); setError("");
+    try {
+      const res = await analyzeMeal(text.trim());
+      if (!res.length) setError("No food recognised. Try e.g. \"2 roti and 1 katori dal\".");
+      setItems(res);
+    } catch (e) {
+      setError(e.response?.data?.detail || e.message);
+    } finally { setBusy(""); }
+  };
+
+  const save = async () => {
+    setBusy("save"); setError("");
+    try {
+      await createMeal(userId, { ...toMealRecord(items), meal_type: mealType, notes: text.trim().slice(0, 2000), eaten_at: eatenAt(date) }, file);
+      reset();
+      onSaved();
+      onOpenChange(false);
+    } catch (e) { setError(e.message); } finally { setBusy(""); }
+  };
 
   const pickFile = (e) => {
     const f = e.target.files?.[0];
     if (f && f.size > 5 * 1024 * 1024) return setError("Photo must be under 5 MB.");
-    setError("");
     setFile(f || null);
   };
 
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const values = { ...form, name: form.name.trim(), notes: form.notes.trim() || null, eaten_at: eatenAt(date) };
-      NUMS.forEach(([k]) => (values[k] = Number(form[k] || 0)));
-      await createMeal(userId, values, file);
-      setForm(EMPTY);
-      setFile(null);
-      onSaved();
-      onOpenChange(false);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const foundCount = items?.filter((i) => i.found).length ?? 0;
+  const missing = (items?.length ?? 0) - foundCount;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid={MEAL_FORM.dialog} className="max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle className="font-display text-2xl">Log a meal</DialogTitle></DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <label className="block h-40 rounded-xl border-2 border-dashed border-stone-300 hover:border-emerald-600 transition-colors cursor-pointer overflow-hidden bg-stone-50">
-            {file
-              ? <img data-testid={MEAL_FORM.photoPreview} src={URL.createObjectURL(file)} alt="Preview" className="h-full w-full object-cover" />
-              : <span className="h-full flex flex-col items-center justify-center text-stone-500 text-sm"><ImagePlus className="h-7 w-7 mb-2" />Add a food photo (optional)</span>}
-            <input data-testid={MEAL_FORM.photoInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" onChange={pickFile} />
-          </label>
-          <div className="grid grid-cols-[1fr_140px] gap-3">
+      <DialogContent data-testid={MEAL_FORM.dialog} className="max-w-3xl rounded-2xl max-h-[92vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Log a meal</DialogTitle>
+          <DialogDescription>Describe what you ate and how much. NutriLens works out the nutrition for you.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="grid sm:grid-cols-[1fr_150px] gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="m-name">Meal name</Label>
-              <Input id="m-name" data-testid={MEAL_FORM.nameInput} required maxLength={200} value={form.name} onChange={set("name")} placeholder="Grilled salmon salad" />
+              <Label htmlFor="m-text">What did you eat?</Label>
+              <Textarea id="m-text" data-testid={MEAL_FORM.mealText} rows={2} maxLength={600} value={text} onChange={(e) => setText(e.target.value)}
+                placeholder="2 boiled eggs and 2 slices of brown bread" className="text-base" />
             </div>
             <div className="space-y-1.5">
-              <Label>Type</Label>
-              <Select value={form.meal_type} onValueChange={(v) => setForm({ ...form, meal_type: v })}>
+              <Label>Meal</Label>
+              <Select value={mealType} onValueChange={setMealType}>
                 <SelectTrigger data-testid={MEAL_FORM.typeSelect}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {TYPES.map((t) => <SelectItem key={t} value={t} data-testid={MEAL_FORM.typeOption(t)} className="capitalize">{t}</SelectItem>)}
                 </SelectContent>
               </Select>
+              <label className="flex items-center gap-2 text-xs text-stone-600 cursor-pointer hover:text-emerald-700 pt-1">
+                <ImagePlus className="h-4 w-4" />{file ? <span data-testid={MEAL_FORM.photoPreview} className="truncate">{file.name}</span> : "Add photo"}
+                <input data-testid={MEAL_FORM.photoInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" onChange={pickFile} />
+              </label>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {NUMS.map(([k, label]) => (
-              <div key={k} className="space-y-1.5">
-                <Label htmlFor={`m-${k}`}>{label}</Label>
-                <Input id={`m-${k}`} data-testid={MEAL_FORM[`${k}Input`]} type="number" min="0" step="0.1" required={k === "calories"} value={form[k]} onChange={set(k)} className="font-mono" />
-              </div>
-            ))}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="m-notes">Notes</Label>
-            <Textarea id="m-notes" data-testid={MEAL_FORM.notesInput} maxLength={2000} value={form.notes} onChange={set("notes")} placeholder="Ingredients, portion size..." />
-          </div>
-          {error && <p data-testid={MEAL_FORM.error} className="text-sm text-red-600">{error}</p>}
-          <Button data-testid={MEAL_FORM.saveButton} type="submit" disabled={busy} className="w-full h-11 rounded-full bg-emerald-700 hover:bg-emerald-800">
-            {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Save meal
+          <Button data-testid={MEAL_FORM.calculateButton} type="button" onClick={calculate} disabled={!!busy} className="rounded-full bg-orange-500 hover:bg-orange-600 text-white font-semibold">
+            {busy === "calc" ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Calculator className="h-4 w-4 mr-2" />}Calculate Nutrition
           </Button>
-        </form>
+
+          {items?.length > 0 && (
+            <>
+              <NutritionItemsEditor items={items} setItems={setItems} />
+              <Totals items={items} />
+              {missing > 0 && <p className="text-xs font-semibold text-red-700">{missing} item(s) have no nutrition data and are not counted in the total.</p>}
+            </>
+          )}
+          {error && <p data-testid={MEAL_FORM.error} className="text-sm text-red-600">{error}</p>}
+          {items?.length > 0 && (
+            <Button data-testid={MEAL_FORM.addToMealButton} type="button" onClick={save} disabled={!!busy || !foundCount} className="w-full h-11 rounded-full bg-emerald-700 hover:bg-emerald-800 font-semibold">
+              {busy === "save" && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Add to My Meal
+            </Button>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );

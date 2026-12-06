@@ -15,6 +15,10 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
+        emerald: {
+          50: '#DDF3E6', 100: '#C3EBD4', 200: '#A8C7B5', 300: '#6FD3A4', 400: '#2FBF83',
+          500: '#12A06C', 600: '#0B9068', 700: '#087F5B', 800: '#066649', 900: '#054F39', 950: '#03382A'
+        },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

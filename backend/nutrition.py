@@ -1,0 +1,149 @@
+import json
+import os
+import re
+import uuid
+
+import httpx
+from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, Field
+from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+
+from nutrition_data import FOODS, NUTRIENT_KEYS, catalog_prompt, food_entry
+
+router = APIRouter(prefix="/api/nutrition")
+USDA_SOURCE = "USDA FoodData Central"
+_usda_cache: dict[str, dict | None] = {}
+
+SYSTEM = f"""You split a meal description into individual food items. You NEVER provide nutrition numbers.
+Reference catalog (key | name | aliases | serving units):
+{catalog_prompt()}
+
+Return ONLY JSON: {{"items": [{{"input": "<the words for this item>", "key": "<catalog key or null>", "name": "<clean food name>",
+"quantity": <number or null>, "unit": "<unit>", "portion_given": <true|false>, "usda_query": "<short generic English USDA search phrase>", "grams_per_unit": <number>}}]}}
+Rules:
+- Use a catalog key when the food clearly matches it (aliases, Hindi/regional names, spelling variants). Otherwise key = null.
+- For catalog items, unit must be one of that item's units or "g"; map "slices", "pieces", "bowl", "katori" etc. to the closest listed unit.
+- If the user gave grams or ml, use unit "g" with that number.
+- If no quantity/portion was stated for an item (e.g. "poha", "rice", "dal with chai"), set portion_given=false and quantity=null. Words like "a", "an", "one", "2" count as a stated quantity.
+- For non-catalog items give a realistic grams_per_unit for the unit and a usda_query (e.g. "pasta cooked", "pizza cheese").
+- Ignore words that are not foods. If nothing edible is described, return {{"items": []}}."""
+
+
+class AnalyzeIn(BaseModel):
+    text: str = Field(min_length=1, max_length=600)
+
+
+async def require_user(authorization: str | None) -> str:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Not signed in")
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.get(
+            f"{os.environ['SUPABASE_URL']}/auth/v1/user",
+            headers={"apikey": os.environ["SUPABASE_PUBLISHABLE_KEY"], "Authorization": authorization},
+        )
+    if r.status_code != 200:
+        raise HTTPException(401, "Session expired, please log in again")
+    return r.json()["id"]
+
+
+async def parse_meal(text: str) -> list[dict]:
+    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=SYSTEM)
+    chat.with_model("anthropic", "claude-sonnet-4-6")
+    out = ""
+    async for ev in chat.stream_message(UserMessage(text=text)):
+        if isinstance(ev, TextDelta):
+            out += ev.content
+        elif isinstance(ev, StreamDone):
+            break
+    match = re.search(r"\{.*\}", out, re.S)
+    if not match:
+        raise HTTPException(502, "Could not understand the meal description")
+    return json.loads(match.group(0)).get("items", [])
+
+
+def _usda_value(nutrients: list[dict], *names: str) -> float:
+    for n in nutrients:
+        if n.get("nutrientName") in names and (n.get("unitName") or "").upper() in ("G", "MG", "KCAL"):
+            return float(n.get("value") or 0)
+    return 0.0
+
+
+async def usda_lookup(query: str) -> dict | None:
+    q = query.strip().lower()
+    if q in _usda_cache:
+        return _usda_cache[q]
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            r = await client.get(
+                "https://api.nal.usda.gov/fdc/v1/foods/search",
+                params={"api_key": os.environ["USDA_API_KEY"], "query": q, "pageSize": 5,
+                        "dataType": "Foundation,SR Legacy,Survey (FNDDS)"},
+            )
+        r.raise_for_status()
+        foods = r.json().get("foods", [])
+    except (httpx.HTTPError, ValueError):
+        return None  # not cached: a temporary outage should not stick
+    result = None
+    for f in foods:
+        nut = f.get("foodNutrients", [])
+        kcal = next((n["value"] for n in nut if n.get("nutrientName") == "Energy" and n.get("unitName") == "KCAL"), None)
+        if kcal is None:
+            continue
+        result = {
+            "name": f["description"],
+            "source": f"{USDA_SOURCE} ({f.get('dataType')}, FDC #{f.get('fdcId')})",
+            "per_100g": {
+                "kcal": float(kcal),
+                "protein": _usda_value(nut, "Protein"),
+                "carbs": _usda_value(nut, "Carbohydrate, by difference"),
+                "fat": _usda_value(nut, "Total lipid (fat)"),
+                "fibre": _usda_value(nut, "Fiber, total dietary"),
+                "sugar": _usda_value(nut, "Sugars, total including NLEA", "Total Sugars", "Sugars, Total"),
+                "sodium": _usda_value(nut, "Sodium, Na"),
+            },
+        }
+        break
+    _usda_cache[q] = result
+    return result
+
+
+def _num(v) -> float | None:
+    try:
+        v = float(v)
+        return v if v > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+async def resolve(item: dict) -> dict:
+    qty = _num(item.get("quantity"))
+    key = item.get("key")
+    base = {"id": str(uuid.uuid4()), "input": item.get("input") or item.get("name") or "",
+            "portion_estimated": qty is None, "grams_estimated": False}
+    if key in FOODS:
+        entry = food_entry(key)
+        unit = item.get("unit") if item.get("unit") in entry["units"] else entry["default_unit"]
+        if unit == "g" and qty is None:
+            unit = entry["default_unit"]
+        return {**base, "key": key, "found": True, "name": entry["name"], "source": entry["source"],
+                "per_100g": entry["per_100g"], "units": entry["units"], "unit": unit, "quantity": qty or 1}
+
+    name = (item.get("name") or base["input"]).strip()
+    unit = (item.get("unit") or "serving").strip()[:30] or "serving"
+    gpu = 1 if unit == "g" else (_num(item.get("grams_per_unit")) or 100)
+    units = {unit: gpu, "g": 1}
+    found = await usda_lookup(item.get("usda_query") or name)
+    if not found:
+        return {**base, "key": None, "found": False, "name": name, "source": None, "per_100g": None,
+                "units": units, "unit": unit, "quantity": qty or 1}
+    return {**base, "key": None, "found": True, "name": name, "matched_name": found["name"], "source": found["source"],
+            "per_100g": found["per_100g"], "units": units, "unit": unit, "quantity": qty or 1,
+            "grams_estimated": unit != "g"}
+
+
+@router.post("/analyze")
+async def analyze(body: AnalyzeIn, authorization: str | None = Header(default=None)):
+    await require_user(authorization)
+    parsed = await parse_meal(body.text.strip())
+    items = [await resolve(i) for i in parsed[:15]]
+    return {"items": items, "nutrients": list(NUTRIENT_KEYS)}
