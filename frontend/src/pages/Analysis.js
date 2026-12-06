@@ -10,6 +10,7 @@ import { listFoods, listMeals } from "@/lib/api";
 import { NUTRIENTS, mealLabel } from "@/lib/nutrition";
 import { recommend } from "@/lib/recommend";
 import { DIETS, label, mealTotals, targetsOf } from "@/lib/targets";
+import { plural } from "@/lib/utils";
 
 const status = (key, v, t) => {
   if (["sugar", "sodium"].includes(key)) return v > t ? ["Above limit", "bg-red-100 text-red-700"] : ["Within limit", "bg-emerald-100 text-emerald-800"];
@@ -40,7 +41,7 @@ export default function Analysis() {
       <div className="space-y-6">
         <div className="grid lg:grid-cols-2 gap-6">
           <Card data-testid="analysis-table">
-            <Eyebrow>Nutrients consumed today · {meals?.length ?? 0} entries</Eyebrow>
+            <Eyebrow>Nutrients consumed today · {plural(meals?.length ?? 0, "entry", "entries")}</Eyebrow>
             <div className="mt-3 divide-y divide-stone-100">
               {NUTRIENTS.map((n) => {
                 const [s, cls] = status(n.key, totals[n.key], targets[n.key]);

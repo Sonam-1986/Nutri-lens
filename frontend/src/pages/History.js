@@ -10,12 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AppLayout, Card } from "@/components/AppLayout";
 import { deleteMeal, deleteRow, listMealsBetween, listOwn, updateRow } from "@/lib/api";
 import { MEAL_TYPES, mealLabel } from "@/lib/nutrition";
+import { plural } from "@/lib/utils";
 
 const RANGES = [["today", "Today", 1], ["7", "Last 7 Days", 7], ["30", "Last 30 Days", 30], ["custom", "Custom", 0]];
 const TABLES = [
   ["bmi", "BMI & Weight", "bmi_records", "recorded_at", (r) => `BMI ${Number(r.bmi)} · ${r.category} · ${Number(r.weight_kg)} kg`],
-  ["scans", "Image Analyses", "food_image_analyses", "created_at", (r) => `${r.items?.length || 0} foods · ${Math.round(r.totals?.kcal || 0)} kcal`],
-  ["plans", "Diet Plans", "diet_plans", "created_at", (r) => `Target ${r.targets?.kcal ?? "-"} kcal · ${Object.values(r.plan?.meals || {}).flat().length} items`],
+  ["scans", "Image Analyses", "food_image_analyses", "created_at", (r) => `${plural(r.items?.length || 0, "food")} · ${Math.round(r.totals?.kcal || 0)} kcal`],
+  ["plans", "Diet Plans", "diet_plans", "created_at", (r) => `Target ${r.targets?.kcal ?? "-"} kcal · ${plural(Object.values(r.plan?.meals || {}).flat().length, "item")}`],
   ["reports", "Health Reports", "wellness_reports", "created_at", (r) => `${(r.intake?.concerns || []).join(", ") || "Wellness report"}`],
   ["activities", "Wellness Activities", "wellness_activities", "completed_at", (r) => `${r.title} · ${r.duration_min} min`],
 ];

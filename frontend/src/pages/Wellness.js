@@ -8,6 +8,7 @@ import { useProfile } from "@/context/ProfileContext";
 import { insertRow, listOwn } from "@/lib/api";
 import { ACTIVITIES, ROUTINES } from "@/lib/content";
 import { GOALS, label } from "@/lib/targets";
+import { plural } from "@/lib/utils";
 
 const ActivityCard = ({ a, doneToday, onDone }) => (
   <div data-testid={`activity-${a.key}`} className="rounded-2xl border border-stone-200 bg-white p-5 space-y-3 shadow-sm">
@@ -55,7 +56,7 @@ export default function Wellness() {
               </div>
             ))}
           </div>
-          <p className="mt-3 text-xs text-emerald-200">Completed today: {done.length} activities · {done.reduce((s, d) => s + d.duration_min, 0)} min</p>
+          <p className="mt-3 text-xs text-emerald-200">Completed today: {plural(done.length, "activity", "activities")} · {done.reduce((s, d) => s + d.duration_min, 0)} min</p>
         </Card>
         {["Yoga", "Meditation", "Fitness"].map((cat) => (
           <div key={cat} className="space-y-3">

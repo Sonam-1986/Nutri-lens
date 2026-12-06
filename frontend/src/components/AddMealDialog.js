@@ -117,7 +117,7 @@ export const AddMealDialog = ({ open, onOpenChange, userId, date, onSaved }) => 
             <>
               <NutritionItemsEditor items={items} setItems={setItems} />
               <Totals items={items} />
-              {missing > 0 && <p className="text-xs font-semibold text-red-700">{missing} item(s) have no nutrition data and are not counted in the total.</p>}
+              {missing > 0 && <p className="text-xs font-semibold text-red-700">{missing === 1 ? "1 item has" : `${missing} items have`} no nutrition data and {missing === 1 ? "is" : "are"} not counted in the total.</p>}
             </>
           )}
           {error && <p data-testid={MEAL_FORM.error} className="text-sm text-red-600">{error}</p>}

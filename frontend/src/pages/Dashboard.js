@@ -12,6 +12,7 @@ import { MealList } from "@/components/MealList";
 import { AddMealDialog } from "@/components/AddMealDialog";
 import { WeeklyChart } from "@/components/WeeklyChart";
 import { WeeklyReport } from "@/components/WeeklyReport";
+import { QuickTools } from "@/components/QuickTools";
 import { useAuth } from "@/context/AuthContext";
 import { useProfile } from "@/context/ProfileContext";
 import { listMeals, deleteMeal, getWater, setWater, listOwn } from "@/lib/api";
@@ -113,7 +114,7 @@ export default function Dashboard() {
 
   return (
     <AppLayout title={name ? `Welcome back, ${name}` : "Welcome to NutriLens"} subtitle="Eat Smart. Live Healthy. Understand Your Nutrition."
-      action={<Button data-testid="nav-add-meal-button" onClick={() => setOpen(true)} className="rounded-full bg-orange-500 hover:bg-orange-600 font-semibold"><Plus className="h-4 w-4 mr-1" />Log meal</Button>}>
+      action={<div className="flex items-center gap-2"><QuickTools /><Button data-testid="nav-add-meal-button" onClick={() => setOpen(true)} className="rounded-full bg-orange-500 hover:bg-orange-600 font-semibold"><Plus className="h-4 w-4 mr-1" />Log meal</Button></div>}>
       <div data-testid={DASH.page} className="space-y-6">
         {profile && !profile.height_cm && (
           <Link to="/profile" data-testid="complete-profile-banner" className="block rounded-2xl bg-lime-300 text-emerald-950 p-4 font-semibold hover:bg-lime-200">

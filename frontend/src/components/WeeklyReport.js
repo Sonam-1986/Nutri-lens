@@ -4,6 +4,7 @@ import { Bar, BarChart, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAx
 import { Card } from "@/components/AppLayout";
 import { listMealsBetween } from "@/lib/api";
 import { targetsOf } from "@/lib/targets";
+import { plural } from "@/lib/utils";
 
 const IST = 330 * 60000;
 const DAY = 86400000;
@@ -62,11 +63,11 @@ export const WeeklyReport = ({ profile }) => {
                 <div key={k} data-testid={`weekly-${k}`} className="rounded-xl border border-stone-200 p-3">
                   <div className="flex justify-between text-sm"><b style={{ color }}>{l}</b><span className="text-stone-500">target {t[k]} {u}/day</span></div>
                   <p className="font-mono text-xl font-bold text-stone-900"><span data-testid={`weekly-${k}-avg`}>{Math.round(avg)}</span> {u}<span className="text-sm font-normal text-stone-500"> avg/day · {Math.round((avg / (t[k] || 1)) * 100)}%</span></p>
-                  <p className="text-xs text-stone-600"><span data-testid={`weekly-${k}-days`}>{hit}</span> of {logged.length} logged days on target</p>
+                  <p className="text-xs text-stone-600"><span data-testid={`weekly-${k}-days`}>{hit}</span> of {plural(logged.length, "logged day")} on target</p>
                 </div>
               );
             })}
-            <p className="text-xs text-stone-500">Based on {logged.length} day(s) with logged meals. Days with no logs are not counted.</p>
+            <p className="text-xs text-stone-500">Based on {plural(logged.length, "day")} with logged meals. Days with no logs are not counted.</p>
           </div>
           <div className="h-64"><ResponsiveContainer><BarChart data={chart}>
             <XAxis dataKey="day" fontSize={11} tickLine={false} axisLine={false} /><YAxis fontSize={11} width={34} tickLine={false} axisLine={false} unit="%" />
